@@ -1,0 +1,186 @@
+import os
+from pathlib import Path
+from datetime import timedelta
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+
+SECRET_KEY = 'django-insecure-CHANGE-THIS-SECRET-KEY-IN-PRODUCTION'
+DEBUG = True
+ALLOWED_HOSTS = ['*']
+
+INSTALLED_APPS = [
+    'django.contrib.admin',
+    'django.contrib.auth',
+    'django.contrib.contenttypes',
+    'django.contrib.sessions',
+    'django.contrib.messages',
+    'django.contrib.staticfiles',
+    'rest_framework',
+    'rest_framework_simplejwt',
+    'corsheaders',
+    'core',
+]
+
+MIDDLEWARE = [
+    'corsheaders.middleware.CorsMiddleware',
+    'django.middleware.security.SecurityMiddleware',
+    'django.contrib.sessions.middleware.SessionMiddleware',
+    'django.middleware.common.CommonMiddleware',
+    'django.middleware.csrf.CsrfViewMiddleware',
+    'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'django.contrib.messages.middleware.MessageMiddleware',
+    # Placed BEFORE XFrameOptionsMiddleware so its response hook runs AFTER it
+    # (Django unwinds middleware in reverse) - that is what lets it replace the
+    # blanket X-Frame-Options with a targeted frame-ancestors CSP on media
+    # previews, so the document viewer can embed PDFs from the Vite dev origin.
+    'core.middleware.MediaFrameHeadersMiddleware',
+    'django.middleware.clickjacking.XFrameOptionsMiddleware',
+]
+
+ROOT_URLCONF = 'config.urls'
+
+TEMPLATES = [
+    {
+        'BACKEND': 'django.template.backends.django.DjangoTemplates',
+        'DIRS': [],
+        'APP_DIRS': True,
+        'OPTIONS': {
+            'context_processors': [
+                'django.template.context_processors.debug',
+                'django.template.context_processors.request',
+                'django.contrib.auth.context_processors.auth',
+                'django.contrib.messages.context_processors.messages',
+            ],
+        },
+    },
+]
+
+WSGI_APPLICATION = 'config.wsgi.application'
+
+# --------------------------------------------------------------------
+# DATABASE
+# Defaults to SQLite so the project runs immediately after extraction.
+# To use MySQL (matches the provided database/schema.sql):
+#   1) pymysql is already in requirements.txt
+#   2) Uncomment the MySQL block below and comment out the SQLite block
+#   3) Create a database named `portfolio_db` in MySQL Workbench and
+#      import database/schema.sql
+# --------------------------------------------------------------------
+DATABASES = {
+    'default': {
+        'ENGINE': 'django.db.backends.sqlite3',
+        'NAME': BASE_DIR / 'db.sqlite3',
+    }
+}
+
+# import pymysql
+# pymysql.install_as_MySQLdb()
+# DATABASES = {
+#     'default': {
+#         'ENGINE': 'django.db.backends.mysql',
+#         'NAME': 'portfolio_db',
+#         'USER': 'root',
+#         'PASSWORD': 'your_mysql_password',
+#         'HOST': '127.0.0.1',
+#         'PORT': '3306',
+#         'OPTIONS': {'charset': 'utf8mb4'},
+#     }
+# }
+
+AUTH_PASSWORD_VALIDATORS = [
+    {'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator'},
+    {'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator'},
+]
+
+LANGUAGE_CODE = 'en-us'
+TIME_ZONE = 'Asia/Kolkata'
+USE_I18N = True
+USE_TZ = True
+
+STATIC_URL = 'static/'
+MEDIA_URL = '/media/'
+MEDIA_ROOT = BASE_DIR / 'media'
+
+# Uploaded documents are previewed inline in an <iframe> by the admin UI
+# (Documents page) and the portfolio resume viewer. Django's
+# XFrameOptionsMiddleware defaults to DENY, which makes the browser refuse to
+# render the media PDF inside that frame. SAMEORIGIN keeps the clickjacking
+# protection while still allowing our own pages to frame these files.
+X_FRAME_OPTIONS = 'SAMEORIGIN'
+
+# Origins additionally allowed to embed uploaded media in an <iframe>.
+# The React dev server (Vite) is a different origin from this API, so the
+# browser's PDF viewer needs these named explicitly - see media_preview.
+FRAME_ANCESTORS = [
+    o for o in os.environ.get(
+        'FRAME_ANCESTORS',
+        'http://localhost:5173 http://127.0.0.1:5173 '
+        'http://localhost:4173 http://127.0.0.1:4173',
+    ).split()
+    if o
+]
+
+DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+REST_FRAMEWORK = {
+    'DEFAULT_AUTHENTICATION_CLASSES': (
+        'rest_framework_simplejwt.authentication.JWTAuthentication',
+    ),
+    'DEFAULT_PERMISSION_CLASSES': (
+        'rest_framework.permissions.AllowAny',
+    ),
+    'DEFAULT_PARSER_CLASSES': (
+        'rest_framework.parsers.JSONParser',
+        'rest_framework.parsers.MultiPartParser',
+        'rest_framework.parsers.FormParser',
+    ),
+}
+
+SIMPLE_JWT = {
+    'ACCESS_TOKEN_LIFETIME': timedelta(hours=6),
+    'REFRESH_TOKEN_LIFETIME': timedelta(days=7),
+}
+
+CORS_ALLOW_ALL_ORIGINS = True
+
+# --------------------------------------------------------------------
+# AI CHAT AGENT
+# Powers the "Ask me anything" chat widget on the portfolio home page.
+# Uses OpenRouter (https://openrouter.ai) - get a key from
+# https://openrouter.ai/keys and set it as an environment variable, or
+# paste it into the default below for local testing.
+#
+# OPENROUTER_MODELS is a fallback chain: if the first model is rate-limited
+# (free tiers share an upstream pool and return 429 under load) the next one
+# is tried automatically, so a single busy provider does not break the chat.
+# --------------------------------------------------------------------
+OPENROUTER_API_KEY = os.environ.get('OPENROUTER_API_KEY', '')
+OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions'
+# Order matters: the first model that answers wins.
+#
+# NOTE ON FREE TIERS: OpenRouter allows only 50 free-model requests per DAY per
+# account (shared across every ":free" model), which a busy public portfolio can
+# use up in an afternoon. Loading even $10 of credit raises that to 1000/day and
+# also unlocks the cheap paid models at the end of this list, which cost a small
+# fraction of a cent per message. Until then, the chain below still answers
+# until the daily cap is reached, and the view returns a clear message after it.
+OPENROUTER_MODELS = [
+    m for m in os.environ.get(
+        'OPENROUTER_MODELS',
+        'nex-agi/nex-n2.5-pro:free '
+        'inclusionai/ling-3.0-flash-vl:free '
+        'nvidia/nemotron-3-super-120b-a12b:free '
+        'google/gemma-4-31b-it:free '
+        # Cheap paid fallbacks - only used once the key has credit.
+        'google/gemini-2.5-flash'
+    ).split()
+    if m
+]
+# Optional: shown as the referring site on OpenRouter's dashboard.
+OPENROUTER_SITE_URL = os.environ.get('OPENROUTER_SITE_URL', 'http://localhost:5173')
+OPENROUTER_SITE_NAME = os.environ.get('OPENROUTER_SITE_NAME', 'Portfolio AI Assistant')
+
+# Email (used for Forgot Password OTP). Fill real SMTP creds to send real emails.
+# Until then, emails print to console so you can still test the flow.
+EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
+DEFAULT_FROM_EMAIL = 'portfolio@example.com'

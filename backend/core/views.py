@@ -1,0 +1,896 @@
+import random
+import zipfile
+import os
+from io import BytesIO
+from django.contrib.auth.models import User
+from django.contrib.auth import authenticate
+from django.core.mail import send_mail
+from django.core.files.base import ContentFile
+from django.conf import settings
+from django.utils import timezone
+from datetime import timedelta
+from rest_framework import viewsets, status, permissions
+from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
+from rest_framework.decorators import api_view, permission_classes, action
+from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
+from rest_framework.response import Response
+from rest_framework.views import APIView
+from rest_framework_simplejwt.tokens import RefreshToken
+from rest_framework.permissions import IsAuthenticated, AllowAny
+
+from .models import (
+    Profile, Project, ProjectFolder, ProjectFile, Certificate, Resume,
+    NoteFolder, Note, SocialLink, Experience, Skill, SiteContent, OTP,
+    ActivityLog, PersonalDocument
+)
+from .ai_knowledge import (
+    CONTACT_EMAIL,
+    CONTACT_PHONE,
+    build_knowledge,
+    build_system_prompt,
+)
+from .serializers import (
+    ProfileSerializer, ProjectSerializer, ProjectDetailSerializer, ProjectFolderSerializer,
+    ProjectFileSerializer, CertificateSerializer, ResumeSerializer, NoteFolderSerializer,
+    NoteSerializer, SocialLinkSerializer, ExperienceSerializer, SkillSerializer, SiteContentSerializer,
+    PersonalDocumentSerializer
+)
+
+
+# ---------- AUTH ----------
+
+@api_view(['POST'])
+@permission_classes([AllowAny])
+def login_view(request):
+    email = request.data.get('email')
+    password = request.data.get('password')
+    try:
+        user = User.objects.get(email=email)
+    except User.DoesNotExist:
+        return Response({'detail': 'Invalid credentials'}, status=400)
+    user = authenticate(username=user.username, password=password)
+    if not user:
+        return Response({'detail': 'Invalid credentials'}, status=400)
+    refresh = RefreshToken.for_user(user)
+    profile, _ = Profile.objects.get_or_create(user=user)
+    return Response({
+        'access': str(refresh.access_token),
+        'refresh': str(refresh),
+        'user': {'id': user.id, 'email': user.email, 'username': user.username, 'role': profile.role},
+    })
+
+
+@api_view(['POST'])
+@permission_classes([AllowAny])
+def chat_view(request):
+    import requests
+
+    user_message = (request.data.get('message') or '').strip()
+    history = request.data.get('history') or []
+    if not user_message:
+        return Response({'detail': 'Message is required'}, status=400)
+    if len(user_message) > 1000:
+        return Response({'detail': 'Message is too long'}, status=400)
+
+    api_key = getattr(settings, 'OPENROUTER_API_KEY', '')
+    if not api_key:
+        return Response(
+            {'detail': "The AI agent isn't configured yet. Set OPENROUTER_API_KEY in the backend to enable it."},
+            status=503,
+        )
+
+    # Everything the assistant may state is assembled here - database rows plus
+    # the CV facts (education, certifications, achievements) that have no model.
+    knowledge = build_knowledge(
+        profile=Profile.objects.select_related('user').first(),
+        skills=list(Skill.objects.order_by('order')),
+        experience=Experience.objects.order_by('order', '-start_date'),
+        projects=Project.objects.order_by('order', '-created_at'),
+        certificates=Certificate.objects.order_by('order', '-date'),
+    )
+    system_prompt = build_system_prompt(knowledge)
+
+    # OpenRouter speaks the OpenAI chat format: the system prompt is just the
+    # first message, and roles are 'user' / 'assistant'.
+    messages = [{'role': 'system', 'content': system_prompt}]
+    messages += [
+        {'role': m['role'], 'content': m.get('content')}
+        for m in history
+        if m.get('role') in ('user', 'assistant') and m.get('content')
+    ]
+    # The final user turn is sent explicitly rather than read from history, so a
+    # stale client can never drop or reorder it.
+    messages.append({'role': 'user', 'content': user_message})
+
+    headers = {
+        'Authorization': f'Bearer {api_key}',
+        'Content-Type': 'application/json',
+        # Optional attribution on OpenRouter's dashboard.
+        'HTTP-Referer': getattr(settings, 'OPENROUTER_SITE_URL', ''),
+        'X-Title': getattr(settings, 'OPENROUTER_SITE_NAME', 'Portfolio AI Assistant'),
+    }
+    payload_common = {'messages': messages, 'max_tokens': 400, 'temperature': 0.7}
+
+    # Try each configured model until one answers. Free tiers share an upstream
+    # pool and answer 429/503 when busy, so a fallback chain keeps the widget
+    # working instead of surfacing an error for a single overloaded provider.
+    url = getattr(settings, 'OPENROUTER_URL', 'https://openrouter.ai/api/v1/chat/completions')
+    models = getattr(settings, 'OPENROUTER_MODELS', []) or []
+    last_error = ''
+
+    for model in models:
+        try:
+            resp = requests.post(
+                url,
+                headers=headers,
+                json={**payload_common, 'model': model},
+                timeout=40,
+            )
+            if resp.status_code in (429, 502, 503) or resp.status_code >= 500:
+                # Transient / rate-limited: remember why (the body carries the
+                # reason, e.g. the daily free-tier cap) and try the next model.
+                last_error = f'{model} -> {resp.status_code} {resp.text[:300]}'
+                print('--- OPENROUTER RATE/ERROR ---', model, resp.status_code, resp.text[:300])
+                continue
+            resp.raise_for_status()
+            data = resp.json()
+            choices = data.get('choices') or []
+            reply = (choices[0].get('message', {}).get('content') or '').strip() if choices else ''
+            if reply:
+                return Response({'reply': reply})
+            # Empty completion (some reasoning models do this) - try the next.
+            last_error = f'{model} -> empty reply'
+        except requests.exceptions.RequestException as e:
+            body = e.response.text if getattr(e, 'response', None) is not None else ''
+            print('--- OPENROUTER ERROR ---', model, str(e), body, sep='\n')
+            last_error = f'{model} -> {e}'
+
+    print('--- OPENROUTER: ALL MODELS FAILED ---', last_error)
+
+    # Distinguish "the daily free-tier cap is spent" from a transient hiccup, so
+    # the visitor gets an actionable message instead of a vague one, and is
+    # pointed at the contact details rather than left at a dead end.
+    if 'free-models-per-day' in last_error or 'per-day' in last_error:
+        return Response(
+            {
+                'detail': (
+                    "I've reached my daily AI message limit, so I can't answer "
+                    f"right now. Please reach Kesh directly on {CONTACT_PHONE} "
+                    f"or {CONTACT_EMAIL}."
+                )
+            },
+            status=429,
+        )
+
+    return Response(
+        {
+            'detail': (
+                'The AI agent is busy right now. Please try again in a moment, or '
+                f'reach Kesh on {CONTACT_PHONE} or {CONTACT_EMAIL}.'
+            )
+        },
+        status=502,
+    )
+
+
+@api_view(['POST'])
+@permission_classes([AllowAny])
+def forgot_password_request(request):
+    email = request.data.get('email')
+    if not User.objects.filter(email=email).exists():
+        return Response({'detail': 'No account with this email'}, status=404)
+    code = f"{random.randint(100000, 999999)}"
+    OTP.objects.create(email=email, code=code)
+    send_mail(
+        'Your Password Reset Code',
+        f'Your verification code is: {code} (valid 10 minutes)',
+        settings.DEFAULT_FROM_EMAIL,
+        [email],
+        fail_silently=True,
+    )
+    return Response({'detail': 'Verification code sent to email'})
+
+
+@api_view(['POST'])
+@permission_classes([AllowAny])
+def forgot_password_reset(request):
+    email = request.data.get('email')
+    code = request.data.get('code')
+    new_password = request.data.get('new_password')
+    otp = OTP.objects.filter(email=email, code=code, used=False).order_by('-created_at').first()
+    if not otp:
+        return Response({'detail': 'Invalid code'}, status=400)
+    if timezone.now() - otp.created_at > timedelta(minutes=10):
+        return Response({'detail': 'Code expired'}, status=400)
+    try:
+        user = User.objects.get(email=email)
+    except User.DoesNotExist:
+        return Response({'detail': 'No such user'}, status=404)
+    user.set_password(new_password)
+    user.save()
+    otp.used = True
+    otp.save()
+    return Response({'detail': 'Password reset successful'})
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def me_view(request):
+    profile, _ = Profile.objects.get_or_create(user=request.user)
+    return Response(ProfileSerializer(profile).data)
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def change_password_view(request):
+    current_password = request.data.get('current_password')
+    new_password = request.data.get('new_password')
+    if not new_password or len(new_password) < 6:
+        return Response({'detail': 'New password must be at least 6 characters'}, status=400)
+    if not request.user.check_password(current_password):
+        return Response({'detail': 'Current password is incorrect'}, status=400)
+    request.user.set_password(new_password)
+    request.user.save()
+    return Response({'detail': 'Password updated successfully'})
+
+
+
+@api_view(['GET', 'POST'])
+@permission_classes([IsAuthenticated])
+def team_view(request):
+    """List all admin/viewer accounts, or create a new one. Only admin-role
+    users may call this (viewers can't manage access, obviously)."""
+    profile = getattr(request.user, 'profile', None)
+    if not profile or profile.role != 'admin':
+        return Response({'detail': 'Only admins can manage access.'}, status=403)
+
+    if request.method == 'GET':
+        profiles = Profile.objects.select_related('user').all()
+        return Response([
+            {'id': p.id, 'email': p.user.email, 'full_name': p.full_name, 'role': p.role, 'user_id': p.user.id}
+            for p in profiles
+        ])
+
+    email = request.data.get('email', '').strip().lower()
+    password = request.data.get('password', '')
+    full_name = request.data.get('full_name', '')
+    role = request.data.get('role', 'viewer')
+    if role not in ('admin', 'viewer'):
+        role = 'viewer'
+    if not email or not password:
+        return Response({'detail': 'Email and password are required'}, status=400)
+    if User.objects.filter(email=email).exists():
+        return Response({'detail': 'An account with this email already exists'}, status=400)
+    if len(password) < 6:
+        return Response({'detail': 'Password must be at least 6 characters'}, status=400)
+
+    username = email.split('@')[0] + '_' + str(random.randint(1000, 9999))
+    user = User.objects.create_user(username=username, email=email, password=password)
+    new_profile = Profile.objects.create(user=user, full_name=full_name, role=role)
+    return Response({'id': new_profile.id, 'email': email, 'full_name': full_name, 'role': role, 'user_id': user.id}, status=201)
+
+
+@api_view(['DELETE'])
+@permission_classes([IsAuthenticated])
+def team_delete_view(request, user_id):
+    profile = getattr(request.user, 'profile', None)
+    if not profile or profile.role != 'admin':
+        return Response({'detail': 'Only admins can manage access.'}, status=403)
+    if request.user.id == user_id:
+        return Response({'detail': "You can't remove your own account."}, status=400)
+    try:
+        target = User.objects.get(id=user_id)
+    except User.DoesNotExist:
+        return Response({'detail': 'User not found'}, status=404)
+    target.delete()
+    return Response({'detail': 'Account removed'})
+
+# ---------- VIEWSETS ----------
+
+
+
+
+
+class IsAdminRole(permissions.BasePermission):
+    """Allows write access only to authenticated users whose Profile.role == 'admin'.
+    Viewer-role users can authenticate and read everything, but never write."""
+    def has_permission(self, request, view):
+        if not request.user or not request.user.is_authenticated:
+            return False
+        profile = getattr(request.user, 'profile', None)
+        return bool(profile and profile.role == 'admin')
+
+class BaseAdminViewSet(viewsets.ModelViewSet):
+    """Public read (GET) for everyone. Write (POST/PUT/PATCH/DELETE) requires
+    an authenticated user with role='admin' — viewer-role accounts are
+    blocked at the API level regardless of what the frontend shows."""
+    def get_permissions(self):
+        if self.request.method in permissions.SAFE_METHODS:
+            return [AllowAny()]
+        return [IsAdminRole()]
+
+    # ---- Activity logging ------------------------------------------------
+    # Logical name used in the activity feed (e.g. Project -> 'project').
+    activity_type = None
+    def _activity_actor(self):
+        user = getattr(self.request, 'user', None)
+        if user and getattr(user, 'is_authenticated', False):
+            return user.get_full_name() or user.email or user.username
+        return 'System'
+
+    def _log_activity(self, action, instance, changes=None, label=None, detail=None):
+        # Best-effort write to the ActivityLog. Never blocks the API response.
+        try:
+            ActivityLog.objects.create(
+                action=action,
+                model_name=self.activity_type or instance.__class__.__name__.lower(),
+                object_id=str(getattr(instance, 'pk', '') or ''),
+                label=(label or _activity_label(instance))[:255],
+                detail=(detail or _activity_detail(instance))[:255],
+                changes=changes or [],
+                actor=self._activity_actor(),
+            )
+        except Exception:
+            pass
+    def perform_create(self, serializer):
+        instance = serializer.save()
+        changes = [
+            {'field': _field_label(f.name), 'old': None, 'new': _short_value(v)}
+            for f, v in _instance_field_values(instance)
+            if _short_value(v) not in ('', '—')
+        ]
+        self._log_activity('added', instance, changes=changes,
+                           detail='Added · ' + _activity_detail(instance))
+
+    def perform_update(self, serializer):
+        before = _snapshot(serializer.instance)
+        instance = serializer.save()
+        after = _snapshot(instance)
+        changes = []
+        for name, old in before.items():
+            new = after.get(name)
+            if old != new:
+                changes.append({
+                    'field': _field_label(name),
+                    'old': _short_value(old),
+                    'new': _short_value(new),
+                })
+        detail = ('Edited %d field(s)' % len(changes)) if changes else 'No field changes'
+        self._log_activity('updated', instance, changes=changes, detail=detail)
+
+    def perform_destroy(self, instance):
+        label = _activity_label(instance)
+        detail = _activity_detail(instance)
+        pk = getattr(instance, 'pk', '')
+        instance.delete()
+        try:
+            ActivityLog.objects.create(
+                action='deleted',
+                model_name=self.activity_type or instance.__class__.__name__.lower(),
+                object_id=str(pk or ''),
+                label=label[:255],
+                detail=('Removed · ' + detail)[:255],
+                changes=[],
+                actor=self._activity_actor(),
+            )
+        except Exception:
+            pass
+# ---- Human-friendly activity helpers ------------------------------------
+
+_TRACKED_FIELDS = {'updated_at', 'created_at', 'uploaded_at'}
+_FIELD_NAMES = {
+    'zip_file': 'ZIP file', 'thumbnail': 'thumbnail', 'is_primary': 'primary',
+    'live_url': 'live URL', 'repo_url': 'repo URL', 'tech_stack': 'tech stack',
+    'full_name': 'full name', 'is_binary': 'binary', 'uploaded_file': 'file',
+    'parent': 'parent folder', 'folder': 'folder', 'is_current': 'current',
+}
+
+
+def _field_label(name):
+    spaced = name.replace(chr(95), chr(32))
+    return _FIELD_NAMES.get(name, spaced.strip().capitalize())
+
+
+def _short_value(value):
+    if value is None or value == '':
+        return '—'
+    if hasattr(value, 'name'):  # FileField / ImageField
+        raw = os.path.basename(value.name or '')
+        return raw or '—'
+    if isinstance(value, bool):
+        return 'Yes' if value else 'No'
+    text = str(value).replace(chr(10), chr(32)).strip()
+    return (text[:120] + '…') if len(text) > 120 else text
+
+def _snapshot(instance):
+    # Mutable field values of a saved instance (excludes auto timestamps).
+    data = {}
+    for field in instance._meta.concrete_fields:
+        if field.name in _TRACKED_FIELDS or field.primary_key:
+            continue
+        data[field.name] = getattr(instance, field.name, None)
+    return data
+
+def _instance_field_values(instance):
+    # Label/value pairs for the fields worth listing when an item is created.
+    pairs = []
+    for field in instance._meta.concrete_fields:
+        if field.name in _TRACKED_FIELDS or field.primary_key:
+            continue
+        if field.name in ('image', 'file', 'uploaded_file'):
+            continue
+        pairs.append((field, getattr(instance, field.name, None)))
+    return pairs
+
+def _activity_label(instance):
+    # Best-effort human title for any model.
+    for attr in ('title', 'name', 'filename', 'platform', 'key'):
+        val = getattr(instance, attr, None)
+        if val:
+            return str(val)
+    return str(instance)
+
+
+def _activity_detail(instance):
+    # Short context line describing where the item lives.
+    cls = instance.__class__.__name__
+    if cls == 'ProjectFile':
+        project = getattr(instance, 'project', None)
+        return f"{_activity_label(instance)} · in {project.title}" if project else _activity_label(instance)
+    if cls == 'ProjectFolder':
+        project = getattr(instance, 'project', None)
+        return f"Folder · {project.title}" if project else 'Project folder'
+    if cls == 'Project':
+        return f"Project · {instance.get_status_display()}"
+    if cls == 'NoteFolder':
+        parent = getattr(instance, 'parent', None)
+        return f"Folder · in {parent.name}" if parent else 'Note folder'
+    if cls == 'Note':
+        folder = getattr(instance, 'folder', None)
+        return f"Note · in {folder.name}" if folder else 'Development note'
+    if cls == 'Resume':
+        return 'Resume · Primary' if getattr(instance, 'is_primary', False) else 'Resume'
+    labels = {
+        'Certificate': 'Certificate', 'SocialLink': 'Social link',
+        'Experience': 'Experience', 'Skill': 'Skill',
+        'SiteContent': 'Site content', 'Profile': 'Profile',
+    }
+    return labels.get(cls, cls)
+
+LANGUAGE_MAP = {
+    '.js': 'javascript', '.jsx': 'jsx', '.ts': 'typescript', '.tsx': 'tsx',
+    '.py': 'python', '.html': 'markup', '.htm': 'markup', '.css': 'css',
+    '.scss': 'scss', '.json': 'json', '.md': 'markdown', '.yml': 'yaml',
+    '.yaml': 'yaml', '.xml': 'markup', '.sql': 'sql', '.sh': 'bash',
+    '.php': 'php', '.java': 'java', '.c': 'c', '.cpp': 'cpp', '.txt': 'text',
+    '.env': 'bash', '.gitignore': 'text', '.svg': 'markup',
+}
+BINARY_EXTENSIONS = {
+    '.png', '.jpg', '.jpeg', '.gif', '.webp', '.ico', '.pdf', '.zip',
+    '.woff', '.woff2', '.ttf', '.eot', '.mp4', '.mp3', '.exe', '.dll',
+    '.so', '.pyc', '.class', '.jar', '.bin', '.db', '.sqlite3',
+}
+
+
+class ProjectViewSet(BaseAdminViewSet):
+    queryset = Project.objects.all()
+    serializer_class = ProjectSerializer
+    activity_type = 'project'
+
+    def get_serializer_class(self):
+        if self.action == 'retrieve':
+            return ProjectDetailSerializer
+        return ProjectSerializer
+
+    @action(detail=True, methods=['post'], permission_classes=[IsAuthenticated])
+    def extract_zip(self, request, pk=None):
+        """Extract this project's uploaded zip_file into ProjectFolder/ProjectFile
+        records so every file and folder (any extension) shows in the Code Viewer."""
+        project = self.get_object()
+        if not project.zip_file:
+            return Response({'detail': 'No zip file uploaded for this project'}, status=400)
+
+        # Clear previously extracted tree so re-uploading a zip refreshes it
+        ProjectFile.objects.filter(project=project).delete()
+        ProjectFolder.objects.filter(project=project).delete()
+
+        project.zip_file.open('rb')
+        data = project.zip_file.read()
+        project.zip_file.close()
+
+        folder_cache = {}  # relative folder path -> ProjectFolder instance
+
+        def get_folder(rel_path):
+            """rel_path like 'src/components' -> returns (creating as needed) the leaf ProjectFolder."""
+            if not rel_path or rel_path == '.':
+                return None
+            if rel_path in folder_cache:
+                return folder_cache[rel_path]
+            parent_path, _, name = rel_path.rpartition('/')
+            parent = get_folder(parent_path) if parent_path else None
+            folder = ProjectFolder.objects.create(project=project, name=name, parent=parent)
+            folder_cache[rel_path] = folder
+            return folder
+
+        created_count = 0
+        with zipfile.ZipFile(BytesIO(data)) as zf:
+            names = [n for n in zf.namelist() if not n.endswith('/')]
+            # Strip a common top-level wrapper folder (e.g. "my-project/") if present
+            top_levels = set(n.split('/')[0] for n in names if '/' in n)
+            prefix = ''
+            if len(top_levels) == 1 and all('/' in n for n in names):
+                prefix = list(top_levels)[0] + '/'
+
+            for name in names:
+                rel = name[len(prefix):] if prefix and name.startswith(prefix) else name
+                if not rel or rel.startswith('__MACOSX') or '/.git/' in rel:
+                    continue
+                folder_path, _, filename = rel.rpartition('/')
+                folder = get_folder(folder_path) if folder_path else None
+                ext = os.path.splitext(filename)[1].lower()
+                raw = zf.read(name)
+
+                pf = ProjectFile(project=project, folder=folder, filename=filename,
+                                  language=LANGUAGE_MAP.get(ext, 'text'))
+
+                if ext in BINARY_EXTENSIONS:
+                    pf.is_binary = True
+                    pf.save()
+                    pf.uploaded_file.save(filename, ContentFile(raw), save=True)
+                else:
+                    try:
+                        pf.content = raw.decode('utf-8')
+                        pf.is_binary = False
+                    except UnicodeDecodeError:
+                        pf.is_binary = True
+                        pf.save()
+                        pf.uploaded_file.save(filename, ContentFile(raw), save=True)
+                        created_count += 1
+                        continue
+                    pf.save()
+                created_count += 1
+
+        return Response({'detail': f'Extracted {created_count} files', 'files_count': created_count})
+
+
+class ProjectFolderViewSet(BaseAdminViewSet):
+    queryset = ProjectFolder.objects.all()
+    serializer_class = ProjectFolderSerializer
+    activity_type = 'folder'
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        project_id = self.request.query_params.get('project')
+        if project_id:
+            qs = qs.filter(project_id=project_id)
+        return qs
+
+
+class ProjectFileViewSet(BaseAdminViewSet):
+    queryset = ProjectFile.objects.all()
+    serializer_class = ProjectFileSerializer
+    activity_type = 'file'
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        project_id = self.request.query_params.get('project')
+        if project_id:
+            qs = qs.filter(project_id=project_id)
+        return qs
+
+
+class CertificateViewSet(BaseAdminViewSet):
+    queryset = Certificate.objects.all()
+    serializer_class = CertificateSerializer
+    activity_type = 'certificate'
+
+
+class ResumeViewSet(BaseAdminViewSet):
+    queryset = Resume.objects.all()
+    serializer_class = ResumeSerializer
+    activity_type = 'resume'
+
+class PersonalDocumentViewSet(BaseAdminViewSet):
+    # Admin-only, end to end. Unlike every other resource in this API,
+    # personal documents are NOT public-readable: a viewer (or an anonymous
+    # visitor) gets 403 for list/retrieve as well as for writes, so the files
+    # themselves can never be fetched. The UI shows a friendly message instead.
+    queryset = PersonalDocument.objects.all()
+    serializer_class = PersonalDocumentSerializer
+    activity_type = 'document'
+
+    # Accept multipart uploads AND json. Without the multipart parser a
+    # PATCH carrying a replacement image/PDF is rejected with 415, which is
+    # what stopped the file (as opposed to the title) from being updated.
+    parser_classes = [MultiPartParser, FormParser, JSONParser]
+
+    def get_permissions(self):
+        # Same bar for reads and writes — admin role only.
+        return [IsAdminRole()]
+
+    def get_serializer_context(self):
+        ctx = super().get_serializer_context()
+        ctx['request'] = self.request
+        return ctx
+    def perform_create(self, serializer):
+        instance = serializer.save()
+        self._log_activity('added', instance,
+                           detail='Document · ' + (instance.description or 'uploaded'))
+
+    def perform_update(self, serializer):
+        instance = serializer.save()
+        self._log_activity('updated', instance, detail='Document · edited')
+
+
+class NoteFolderViewSet(BaseAdminViewSet):
+    queryset = NoteFolder.objects.all()
+    serializer_class = NoteFolderSerializer
+    activity_type = 'note_folder'
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        parent = self.request.query_params.get('parent')
+        if parent == 'null':
+            qs = qs.filter(parent__isnull=True)
+        elif parent:
+            qs = qs.filter(parent_id=parent)
+        return qs
+
+
+class NoteViewSet(BaseAdminViewSet):
+    queryset = Note.objects.all()
+    serializer_class = NoteSerializer
+    activity_type = 'note'
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        folder = self.request.query_params.get('folder')
+        if folder == 'null':
+            qs = qs.filter(folder__isnull=True)
+        elif folder:
+            qs = qs.filter(folder_id=folder)
+        return qs
+
+    @action(detail=True, methods=['post'], permission_classes=[IsAuthenticated])
+    def extract_zip(self, request, pk=None):
+        """Extract this note's uploaded ZIP file into a nested folder/note
+        tree (any file type, subfolders included), placed under the same
+        parent folder this note was uploaded into."""
+        note = self.get_object()
+        if not note.file or not note.file.name.lower().endswith('.zip'):
+            return Response({'detail': 'This note does not have a ZIP file'}, status=400)
+
+        parent_folder = note.folder
+        note.file.open('rb')
+        data = note.file.read()
+        note.file.close()
+
+        folder_cache = {}
+
+        def get_folder(rel_path):
+            if not rel_path or rel_path == '.':
+                return parent_folder
+            if rel_path in folder_cache:
+                return folder_cache[rel_path]
+            parent_path, _, name = rel_path.rpartition('/')
+            parent = get_folder(parent_path) if parent_path else parent_folder
+            folder = NoteFolder.objects.create(name=name, parent=parent)
+            folder_cache[rel_path] = folder
+            return folder
+
+        created_count = 0
+        with zipfile.ZipFile(BytesIO(data)) as zf:
+            names = [n for n in zf.namelist() if not n.endswith('/')]
+            top_levels = set(n.split('/')[0] for n in names if '/' in n)
+            prefix = ''
+            if len(top_levels) == 1 and all('/' in n for n in names):
+                prefix = list(top_levels)[0] + '/'
+
+            for name in names:
+                rel = name[len(prefix):] if prefix and name.startswith(prefix) else name
+                if not rel or rel.startswith('__MACOSX') or '/.git/' in rel:
+                    continue
+                folder_path, _, filename = rel.rpartition('/')
+                folder = get_folder(folder_path) if folder_path else parent_folder
+                raw = zf.read(name)
+
+                new_note = Note(folder=folder, title=filename)
+                new_note.save()
+                new_note.file.save(filename, ContentFile(raw), save=True)
+                created_count += 1
+
+        note.delete()  # remove the original zip entry now that it's extracted
+        return Response({'detail': f'Extracted {created_count} files', 'files_count': created_count})
+
+
+class SocialLinkViewSet(BaseAdminViewSet):
+    queryset = SocialLink.objects.all()
+    serializer_class = SocialLinkSerializer
+    activity_type = 'link'
+
+
+class ExperienceViewSet(BaseAdminViewSet):
+    queryset = Experience.objects.all()
+    serializer_class = ExperienceSerializer
+    activity_type = 'experience'
+
+
+class SkillViewSet(BaseAdminViewSet):
+    queryset = Skill.objects.all()
+    serializer_class = SkillSerializer
+    activity_type = 'skill'
+
+
+class SiteContentViewSet(BaseAdminViewSet):
+    queryset = SiteContent.objects.all()
+    serializer_class = SiteContentSerializer
+    activity_type = 'content'
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        page = self.request.query_params.get('page')
+        if page:
+            qs = qs.filter(page=page)
+        return qs
+
+
+class ProfileViewSet(BaseAdminViewSet):
+    queryset = Profile.objects.all()
+    serializer_class = ProfileSerializer
+    activity_type = 'profile'
+
+
+@api_view(['GET'])
+@permission_classes([AllowAny])
+def dashboard_stats(request):
+    # ---- Core counts ----
+    total_projects = Project.objects.count()
+    active = Project.objects.filter(status='active').count()
+    in_progress = Project.objects.filter(status='in_progress').count()
+    completed = Project.objects.filter(status='completed').count()
+
+    total_files = ProjectFile.objects.count()
+    total_notes = Note.objects.count()
+    total_note_folders = NoteFolder.objects.count()
+    total_links = SocialLink.objects.count()
+    total_skills = Skill.objects.count()
+    total_certificates = Certificate.objects.count()
+    total_resumes = Resume.objects.count()
+    total_experience = Experience.objects.count()
+    total_accounts = Profile.objects.count()
+    total_viewers = Profile.objects.filter(role='viewer').count()
+    total_admins = Profile.objects.filter(role='admin').count()
+
+    # ---- Projects with no files / no zip (needs attention) ----
+    projects_missing_zip = Project.objects.filter(zip_file__isnull=True).count()
+    projects_missing_thumb = Project.objects.filter(thumbnail__isnull=True).count()
+
+    # ---- Recent activity feed (real create/update/delete log, newest first) ----
+    recent_activity = [
+        {
+            'type': log.model_name,
+            'action': log.action,
+            'label': log.label,
+            'detail': log.detail,
+            'changes': log.changes or [],
+            'actor': log.actor,
+            'timestamp': timezone.localtime(log.created_at).isoformat(),
+            'relative': _humanize_delta(timezone.now() - log.created_at),
+        }
+        for log in ActivityLog.objects.order_by('-created_at')[:60]
+    ]
+
+    # ---- Top projects by file count ----
+    top_projects = []
+    for p in Project.objects.all():
+        top_projects.append({
+            'id': p.id,
+            'title': p.title,
+            'files': p.files.count(),
+            'status': p.get_status_display(),
+            'has_zip': bool(p.zip_file),
+        })
+    top_projects.sort(key=lambda x: x['files'], reverse=True)
+    top_projects = top_projects[:6]
+
+    # ---- Tech stack frequency ----
+    tech_counts = {}
+    for p in Project.objects.all():
+        for tech in (p.tech_stack or '').split(','):
+            tech = tech.strip()
+            if tech:
+                tech_counts[tech] = tech_counts.get(tech, 0) + 1
+    tech_stack = sorted(
+        [{'name': k, 'count': v} for k, v in tech_counts.items()],
+        key=lambda x: x['count'], reverse=True,
+    )[:8]
+
+    # ---- Skills by category ----
+    cat_labels = dict(Skill.CATEGORY_CHOICES)
+    skill_cats = {}
+    for s in Skill.objects.all():
+        label = cat_labels.get(s.category, s.category)
+        skill_cats[label] = skill_cats.get(label, 0) + 1
+    skills_by_category = sorted(
+        [{'name': k, 'count': v} for k, v in skill_cats.items()],
+        key=lambda x: x['count'], reverse=True,
+    )
+
+    return Response({
+        # existing keys kept for backward-compat
+        'total_projects': total_projects,
+        'active_projects': active,
+        'in_progress_projects': in_progress,
+        'completed_projects': completed,
+        'total_files': total_files,
+        'by_status': [
+            {'status': 'Active', 'count': active},
+            {'status': 'In Progress', 'count': in_progress},
+            {'status': 'Completed', 'count': completed},
+        ],
+        # new rich payload
+        'total_notes': total_notes,
+        'total_note_folders': total_note_folders,
+        'total_links': total_links,
+        'total_skills': total_skills,
+        'total_certificates': total_certificates,
+        'total_resumes': total_resumes,
+        'total_experience': total_experience,
+        'total_accounts': total_accounts,
+        'total_viewers': total_viewers,
+        'total_admins': total_admins,
+        'projects_missing_zip': projects_missing_zip,
+        'projects_missing_thumb': projects_missing_thumb,
+        'recent_activity': recent_activity,
+        'top_projects': top_projects,
+        'tech_stack': tech_stack,
+        'skills_by_category': skills_by_category,
+        'completion_rate': round((completed / total_projects) * 100) if total_projects else 0,
+    })
+
+
+def _humanize_delta(delta):
+    # Turn a timedelta into a short human string like '5m ago'.
+    seconds = int(delta.total_seconds())
+    if seconds < 60:
+        return 'just now'
+    minutes = seconds // 60
+    if minutes < 60:
+        return f'{minutes}m ago'
+    hours = minutes // 60
+    if hours < 24:
+        return f'{hours}h ago'
+    days = hours // 24
+    if days < 30:
+        return f'{days}d ago'
+    months = days // 30
+    if months < 12:
+        return f'{months}mo ago'
+    return f'{months // 12}y ago'
+from django.http import FileResponse, Http404
+
+
+def media_preview(request, path):
+    """Serve an uploaded file so the browser *renders* it inline.
+
+    The default media handler lets Django send `Content-Disposition: attachment`
+    for some storage backends, which makes Chrome download the PDF instead of
+    displaying it inside the `<iframe>` used by the document viewer. This view
+    always responds inline and keeps the correct content type, so PDFs open in
+    the browser's built-in viewer and images render directly.
+    """
+    # Normalise and confine the requested path inside MEDIA_ROOT (no traversal).
+    safe_path = os.path.normpath(str(path)).replace('\\', '/').lstrip('/')
+    if safe_path.startswith('..'):
+        raise Http404('Not found')
+
+    full_path = os.path.join(str(settings.MEDIA_ROOT), safe_path)
+    if not os.path.isfile(full_path):
+        raise Http404('Not found')
+
+    response = FileResponse(open(full_path, 'rb'))
+    response['Content-Disposition'] = f'inline; filename="{os.path.basename(safe_path)}"'
+    # The framing headers that make this embeddable are applied by
+    # core.middleware.MediaFrameHeadersMiddleware, which runs after Django's
+    # XFrameOptionsMiddleware and can therefore override it.
+    return response

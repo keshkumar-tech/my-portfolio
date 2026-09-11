@@ -1,0 +1,306 @@
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@600;700;800&family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --color-primary: #6D28D9;
+  --color-secondary: #EC4899;
+  --color-accent: #8B5CF6;
+  --color-gradientFrom: #7C3AED;
+  --color-gradientTo: #EC4899;
+
+  /* Theme-swappable tokens. The utility classes (bg-dark, bg-darkCard,
+     text-light, text-muted) are generated from these, but their VALUE is
+     a runtime CSS variable redefined under :root / .dark below — so the
+     utilities always exist AND change with the active theme. */
+  --color-dark: var(--app-bg);
+  --color-darkCard: var(--app-card);
+  --color-light: var(--app-text);
+  --color-muted: var(--app-muted);
+
+  --font-heading: 'Poppins', sans-serif;
+  --font-body: 'Inter', sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+}
+
+/* ============================================================
+   THEME TOKENS
+   These CSS variables are what every component reads through the
+   `bg-dark`, `bg-darkCard`, `text-light`, `text-muted`, `glass`,
+   `surface` and `chip` utilities below. Swapping the values here
+   re-themes the whole app — including every admin screen — with no
+   per-file changes, and guarantees text/icon contrast in BOTH themes.
+   `.dark` is applied to <html> by ThemeProvider (dark is the default).
+   ============================================================ */
+
+/* ---- Light theme (applied when .dark is absent) ---- */
+:root {
+  --app-bg: #F4F5FA;            /* page background            */
+  --app-card: #FFFFFF;          /* raised surfaces / cards    */
+  --app-text: #14141F;          /* primary text               */
+  --app-muted: #5B6070;         /* secondary text             */
+
+  --surface: rgba(15, 15, 30, 0.04);
+  --surface-strong: rgba(15, 15, 30, 0.07);
+  --surface-border: rgba(15, 15, 30, 0.12);
+  --code-bg: #F7F7FB;
+  --code-panel: #ECF4;
+  --code-border: rgba(15, 15, 30, 0.12);
+  --page-glow-1: rgba(124, 58, 237, 0.14);
+  --page-glow-2: rgba(236, 72, 153, 0.12);
+  --scrollbar-track: #E7E7F0;
+}
+
+/* ---- Dark theme ---- */
+.dark {
+  --app-bg: #0F0F1A;
+  --app-card: #161625;
+  --app-text: #F5F5F7;
+  --app-muted: #9CA3AF;
+
+  --surface: rgba(255, 255, 255, 0.05);
+  --surface-strong: rgba(255, 255, 255, 0.10);
+  --surface-border: rgba(255, 255, 255, 0.10);
+  --code-bg: #12121c;
+  --code-panel: #181818;
+  --code-border: rgba(0, 0, 0, 0.40);
+  --page-glow-1: rgba(124, 58, 237, 0.22);
+  --page-glow-2: rgba(236, 72, 153, 0.18);
+  --scrollbar-track: #0F0F1A;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--color-dark);
+  color: var(--color-light);
+  font-family: var(--font-body);
+  transition: background-color 0.3s ease, color 0.3s ease;
+}
+
+/* Make every interactive element show a pointer cursor on hover.
+   Tailwind v4's preflight no longer adds this to buttons by default. */
+button:not(:disabled),
+select:not(:disabled),
+summary,
+[role="button"]:not([aria-disabled="true"]),
+input[type="checkbox"]:not(:disabled),
+input[type="radio"]:not(:disabled),
+input[type="range"]:not(:disabled),
+input[type="file"]:not(:disabled),
+input[type="submit"]:not(:disabled),
+input[type="button"]:not(:disabled),
+input[type="reset"]:not(:disabled),
+label:has(> input[type="file"]),
+label:has(> input[type="checkbox"]),
+label:has(> input[type="radio"]),
+a[href] {
+  cursor: pointer;
+}
+
+button:disabled,
+select:disabled,
+input:disabled,
+[aria-disabled="true"] {
+  cursor: not-allowed;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--font-heading);
+}
+
+.hero-gradient {
+  background-image: linear-gradient(135deg, #7C3AED 0%, #EC4899 100%);
+}
+
+.gradient-text {
+  background-image: linear-gradient(135deg, #7C3AED 0%, #EC4899 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.glass {
+  background: var(--surface);
+  backdrop-filter: blur(20px);
+  border: 1px solid var(--surface-border);
+}
+
+/* Theme-aware surface helpers. Use these instead of raw
+   bg-white/5 / border-white/10 so both themes stay readable. */
+.surface {
+  background: var(--surface);
+  border: 1px solid var(--surface-border);
+}
+
+.surface-strong {
+  background: var(--surface-strong);
+  border: 1px solid var(--surface-border);
+}
+
+.chip {
+  background: var(--surface);
+  color: var(--color-light);
+  border: 1px solid var(--surface-border);
+}
+
+/* Code viewer / notes panels */
+.code-panel {
+  background: var(--code-panel);
+  border-color: var(--code-border);
+}
+
+.code-surface {
+  background: var(--code-bg);
+  color: var(--color-light);
+}
+
+::-webkit-scrollbar { width: 8px; }
+::-webkit-scrollbar-track { background: var(--scrollbar-track); }
+::-webkit-scrollbar-thumb { background: #6D28D9; border-radius: 4px; }
+/* ============================================================
+   LIGHT-THEME COMPATIBILITY LAYER
+   The existing UI is written in dark-first Tailwind classes such as
+   `bg-white/5`, `border-white/10`, `text-white/80`. On a light page
+   those render as (nearly) invisible white-on-white. Rather than edit
+   dozens of files, these rules only apply when `.dark` is ABSENT and
+   swap those translucent-white utilities for tinted-dark equivalents,
+   so every text, icon and border keeps a readable contrast ratio.
+   High-specificity :where() keeps these overrides from leaking into
+   the dark theme.
+   ============================================================ */
+
+:root:not(.dark) {
+  /* Soft dark-alpha fills stand in for white-alpha overlays */
+  --lt-fill-1: rgba(15, 15, 30, 0.04);
+  --lt-fill-2: rgba(15, 15, 30, 0.06);
+  --lt-fill-3: rgba(15, 15, 30, 0.10);
+  --lt-line: rgba(15, 15, 30, 0.14);
+  --lt-text-soft: rgba(20, 20, 31, 0.78);
+  --lt-text-softer: rgba(20, 20, 31, 0.62);
+  --lt-text-strong: #14141F;
+}
+
+/* ---- Backgrounds ---- */
+:root:not(.dark) :where(.bg-white\/5) { background-color: var(--lt-fill-1); }
+:root:not(.dark) :where(.bg-white\/10) { background-color: var(--lt-fill-2); }
+:root:not(.dark) :where(.bg-white\/20) { background-color: var(--lt-fill-3); }
+
+/* ---- Borders ---- */
+:root:not(.dark) :where(.border-white\/5),
+:root:not(.dark) :where(.border-white\/10) { border-color: var(--lt-line); }
+:root:not(.dark) :where(.border-white\/20) { border-color: rgba(15, 15, 30, 0.22); }
+:root:not(.dark) :where(.border-black\/40),
+:root:not(.dark) :where(.border-black\/30) { border-color: var(--lt-line); }
+
+/* ---- Text on translucent surfaces ---- */
+:root:not(.dark) :where(.text-white) { color: var(--lt-text-strong); }
+:root:not(.dark) :where(.text-white\/90) { color: var(--lt-text-soft); }
+:root:not(.dark) :where(.text-white\/80) { color: var(--lt-text-soft); }
+:root:not(.dark) :where(.text-white\/70) { color: var(--lt-text-softer); }
+:root:not(.dark) :where(.text-white\/60),
+:root:not(.dark) :where(.text-white\/50) { color: var(--lt-text-softer); }
+:root:not(.dark) :where(.text-white\/40),
+:root:not(.dark) :where(.text-white\/30) { color: rgba(20, 20, 31, 0.45); }
+
+/* Keep text sitting ON a vivid gradient / brand fill legible */
+:root:not(.dark) :where(.hero-gradient, .bg-gradient-to-r, .bg-gradient-to-br, .bg-linear-to-r, .bg-linear-to-br) :where(.text-white),
+:root:not(.dark) :where(.hero-gradient, .bg-gradient-to-r, .bg-gradient-to-br, .bg-linear-to-r, .bg-linear-to-br).text-white {
+  color: #FFFFFF;
+}
+
+/* ---- Hardcoded dark panels (Code Viewer, Notes, modals, back button) ---- */
+:root:not(.dark) :where(.bg-\[\#12121c\]\/95),
+:root:not(.dark) :where(.bg-\[\#12121c\]) { background-color: rgba(255, 255, 255, 0.95); }
+
+:root:not(.dark) :where(.bg-\[\#1e1e1e\]) { background-color: #EDF4; }
+
+:root:not(.dark) :where(.bg-\[\#181818\]) { background-color: #E6E6EF; }
+
+:root:not(.dark) :where(.bg-\[\#161625\]) { background-color: #F1F1F7; }
+
+/* ---- Hover states used across cards/links ---- */
+:root:not(.dark) :where(.hover\:bg-white\/5:hover) { background-color: var(--lt-fill-1); }
+:root:not(.dark) :where(.hover\:bg-white\/10:hover) { background-color: var(--lt-fill-2); }
+:root:not(.dark) :where(.hover\:text-white:hover) { color: var(--lt-text-strong); }
+
+/* ---- Form controls: visible text + native UI in the right scheme ---- */
+:root:not(.dark) :where(input, textarea, select) {
+  color: var(--color-light);
+}
+
+:root:not(.dark) :where(input, textarea)::placeholder {
+  color: rgba(20, 20, 31, 0.45);
+}
+
+:root:not(.dark) :where(input, textarea, select) { color-scheme: light; }
+.dark :where(input, textarea, select) { color-scheme: dark; }
+
+/* Selects in the admin force an inline dark dropdown; neutralise it in light mode */
+:root:not(.dark) :where(select option) {
+  background-color: #FFFFFF !important;
+  color: #14141F !important;
+}
+
+/* ---- Lightbox / modal scrims stay dark enough to read over ---- */
+:root:not(.dark) :where(.bg-black\/70) { background-color: rgba(15, 15, 30, 0.55); }
+/* ---- PDF cover thumbnail on document cards ----
+   Page 1 is rendered at a fixed pixel width by react-pdf, then scaled to fill
+   the card's preview area. Scaling (rather than resizing the render) keeps the
+   page aspect ratio intact and avoids a re-render on every layout change. */
+/* react-pdf renders page 1 at a fixed pixel size, which is taller than the
+   card's preview strip. These rules scale that page down to fill the strip
+   exactly, cropping from the top so the title area of the cover stays visible. */
+.pdf-cover-wrap {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.pdf-cover-wrap .react-pdf__Document {
+  height: 100%;
+}
+
+.pdf-cover-page {
+  display: block !important;
+  margin: 0 !important;
+  box-shadow: none !important;
+}
+
+/* Force the rendered page (and its canvas) to the strip's dimensions. */
+.pdf-cover-wrap .react-pdf__Page,
+.pdf-cover-wrap .react-pdf__Page__canvas,
+.pdf-cover-wrap canvas {
+  display: block !important;
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+  object-position: top center !important;
+}
+/* ---- Chat launcher: friendly support avatar ----
+   A gentle wave while idle draws the eye to the launcher without being
+   distracting, and stops once the panel is open. */
+@keyframes support-wave-anim {
+  0%, 55%, 100% { transform: rotate(0deg); }
+  60% { transform: rotate(16deg); }
+  70% { transform: rotate(-10deg); }
+  80% { transform: rotate(14deg); }
+  90% { transform: rotate(-6deg); }
+}
+
+.support-wave {
+  animation: support-wave-anim 2.6s ease-in-out infinite;
+}
+
+/* Respect users who ask for reduced motion. */
+@media (prefers-reduced-motion: reduce) {
+  .support-wave {
+    animation: none;
+  }
+}
+
+/* Small "online" dot on the launcher. */
+.support-online-dot {
+  box-shadow: 0 0 0 2px rgba(17, 24, 39, 0.85);
+}

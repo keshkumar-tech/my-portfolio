@@ -1,0 +1,93 @@
+ # ------------------------------------------------------------------
+# Python / Django
+# ------------------------------------------------------------------
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+whe/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# Virtual environments
+venv/
+.venv/
+env/
+ENV/
+.venv*/
+virtualenv/
+
+# Django
+local_settings.py
+db.sqlite3
+db.sqlite3-journal
+/media/
+backend/media/
+/staticfiles/
+/static/
+
+# Uploaded / user media (private: documents, resumes, notes, etc.)
+media/
+
+# Python bytecode left inside media/
+*.pyc
+
+# ------------------------------------------------------------------
+# Environment / secrets
+# ------------------------------------------------------------------
+.env
+.env.*
+!.env.example
+*.env.local
+*.env.production
+*.env.development
+
+# ------------------------------------------------------------------
+# Node / frontend
+# ------------------------------------------------------------------
+node_modules/
+dist/
+dist-ssr/
+.vite/
+*.local
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+logs/
+*.log
+
+# ------------------------------------------------------------------
+# Editor / OS
+# ------------------------------------------------------------------
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# ------------------------------------------------------------------
+# Temporary / scratch files
+# ------------------------------------------------------------------
+_tmp_*
