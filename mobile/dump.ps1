@@ -1,1 +1,0 @@
-﻿$c = [System.IO.File]::ReadAllText("c:\5 my-latest-portfolio-web\mobile\ui2.xml"); $m = [regex]::Matches($c, "text=""([^""]{2,60})"""); $seen = New-Object System.Collections.Generic.HashSet[string]; foreach ($x in $m) { $t = $x.Groups[1].Value; if ($seen.Add($t)) { Write-Output $t }
