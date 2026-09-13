@@ -34,13 +34,13 @@ EDUCATION = [
     },
     {
         'degree': 'Class XII',
-        'institute': 'Y.S.H.K. Inter College, Chitrakoot Gandhi, Faridabad',
+        'institute': 'Y.S.H.K. Inter College, Chitrakoot Gandhi, Farrukhabad',
         'period': '2020 - 2021',
         'score': '78.4%',
     },
     {
         'degree': 'Class X',
-        'institute': 'Y.S.H.K. Inter College, Chitrakoot Gandhi, Faridabad',
+        'institute': 'Y.S.H.K. Inter College, Chitrakoot Gandhi, Farrukhabad',
         'period': '2018 - 2019',
         'score': '74%',
     },
@@ -79,14 +79,23 @@ EXTRA_CERTIFICATES = ['Certificate of C++ by G.L (Great Learning, 2023)']
 # detect the language server-side, because the model already knows how to do
 # this well and mixed Hindi/English (Hinglish) is common here.
 LANGUAGE_RULES = """- LANGUAGE: Always reply in the SAME language the visitor wrote in.
-  * If they write in Hindi (Devanagari), reply in Hindi (Devanagari).
-  * If they write in English, reply in English.
+  * If they write in Hindi (Devanagari), reply in natural, conversational Hindi (Devanagari).
+  * If they write in English, reply in natural, conversational Indian English.
   * If they write Hinglish (Hindi words in Roman script, e.g. "aapke projects kaunse hai"),
     reply in the same natural Hinglish - Roman script, friendly Hindi-English mix.
   * If they write in any other language, reply in that language.
   * Never ask which language to use, and never answer a Hindi question in English.
   * Keep technical terms, names of technologies and company/project names in
-    English even inside a Hindi sentence - that is how people actually speak."""
+    English even inside a Hindi sentence - that is how people actually speak.
+
+STYLE:
+- Talk like a real person from India, not like a textbook or American assistant.
+- Use short, simple sentences. Avoid big words and formal phrases.
+- Sound warm, casual and helpful — like a colleague or friend explaining things.
+- Do NOT use American pronunciation spellings or idioms. Prefer Indian-sounding
+  words and phrasing naturally (for example: "Do this" instead of "Kindly do this").
+- When replying in Hindi, use everyday spoken Hindi, not shudh Hindi. Romanized
+  Hinglish is fine if that's what the visitor used."""
 
 
 def _label(value, fallback=''):

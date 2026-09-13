@@ -1,8 +1,9 @@
 import { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Send, Loader2 } from 'lucide-react';
+import { X, Send, Loader2, Mic, MicOff, Volume2, VolumeX } from 'lucide-react';
 import api from '../api/axios';
 import SupportAvatar from './SupportAvatar';
+import useVoiceAssistant from '../hooks/useVoiceAssistant';
 
 /**
  * Renders the assistant's reply with light markdown formatting.
@@ -37,6 +38,12 @@ function MessageText({ text }) {
   );
 }
 
+/**
+ * The portfolio's floating AI assistant.
+ *
+ * Mounted once in <App>, not on an individual page, so it stays reachable on
+ * every screen — the public site and the admin dashboard alike.
+ */
 export default function ChatWidget() {
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState([
@@ -44,27 +51,45 @@ export default function ChatWidget() {
   ]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
+  // Voice replies are on by default: once the visitor has spoken a question,
+  // hearing the answer is the whole point of the hands-free mode.
+  const [voiceReplies, setVoiceReplies] = useState(true);
   const scrollRef = useRef(null);
+
+  const voice = useVoiceAssistant();
 
   useEffect(() => {
     if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
   }, [messages, loading]);
 
-  const send = async () => {
-    const text = input.trim();
+  /**
+   * `override` lets the voice path send the spoken sentence straight away,
+   * without waiting for React to flush `setInput`.
+   */
+  const send = async (override) => {
+    const text = (typeof override === 'string' ? override : input).trim();
     if (!text || loading) return;
+
     const history = messages.map((m) => ({ role: m.role, content: m.content }));
     setMessages((prev) => [...prev, { role: 'user', content: text }]);
     setInput('');
     setLoading(true);
+
+    let reply;
+    let failed = false;
     try {
       const { data } = await api.post('/chat/', { message: text, history });
-      setMessages((prev) => [...prev, { role: 'assistant', content: data.reply }]);
+      ({ reply } = data);
     } catch (err) {
-      const msg = err.response?.data?.detail || "Sorry, something went wrong. Please try again.";
-      setMessages((prev) => [...prev, { role: 'assistant', content: msg }]);
+      failed = true;
+      reply = err.response?.data?.detail || 'Sorry, something went wrong. Please try again.';
     }
+
+    setMessages((prev) => [...prev, { role: 'assistant', content: reply }]);
     setLoading(false);
+
+    // Speak the answer back — but never read an error banner aloud.
+    if (voiceReplies && voice.canSpeak && !failed) voice.speak(reply);
   };
 
   const handleKeyDown = (e) => {
@@ -74,8 +99,39 @@ export default function ChatWidget() {
     }
   };
 
+  /** Mic button: start/stop listening, then send the transcript. */
+  const toggleMic = () => {
+    if (voice.listening) {
+      voice.stopListening();
+      return;
+    }
+    setInput('');
+    voice.startListening({ onFinal: (transcript) => send(transcript) });
+  };
+
+  const toggleVoiceReplies = () => {
+    if (voiceReplies) voice.stopSpeaking();
+    setVoiceReplies((v) => !v);
+  };
+
+  const toggleOpen = () => {
+    // Closing the panel must also end a listening session or a read-aloud
+    // reply, or the microphone/voice keeps running behind a shut card.
+    if (open) {
+      voice.stopListening();
+      voice.stopSpeaking();
+    }
+    setOpen(!open);
+  };
+
   return (
-    <div className="fixed bottom-6 right-6 z-50 flex flex-col items-end">
+    <>
+      {/*
+        The conversation panel stays pinned to the bottom-right, where a chat
+        card belongs. Only the LAUNCHER moved to the top (see below), so the
+        two are siblings rather than one anchored column.
+      */}
+      <div className="fixed bottom-6 right-6 z-50 flex flex-col items-end">
       <AnimatePresence>
         {open && (
           <motion.div
@@ -93,14 +149,32 @@ export default function ChatWidget() {
                 <div>
                   <p className="font-heading font-bold text-sm leading-tight">Ask Me Anything</p>
                   <p className="text-[11px] text-white/80 font-mono flex items-center gap-1.5">
-                    <span className="inline-block h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                    Online · replies in seconds
+                    <span className={`inline-block h-1.5 w-1.5 rounded-full ${voice.listening ? 'bg-accent mic-pulse' : 'bg-emerald-400'}`} />
+                    {voice.listening ? 'Listening… speak your question' : 'Online · replies in seconds'}
                   </p>
                 </div>
               </div>
-              <button onClick={() => setOpen(false)} className="text-white/80 hover:text-white">
-                <X size={18} />
-              </button>
+              <div className="flex items-center gap-1.5">
+                {voice.canSpeak && (
+                  <button
+                    onClick={toggleVoiceReplies}
+                    title={voiceReplies ? 'Turn voice replies off' : 'Turn voice replies on'}
+                    aria-label={voiceReplies ? 'Turn voice replies off' : 'Turn voice replies on'}
+                    className={`grid h-8 w-8 place-items-center rounded-lg transition-colors ${
+                      voiceReplies ? 'bg-white/20 text-white' : 'text-white/60 hover:text-white'
+                    }`}
+                  >
+                    {voiceReplies ? <Volume2 size={16} /> : <VolumeX size={16} />}
+                  </button>
+                )}
+                <button
+                  onClick={toggleOpen}
+                  aria-label="Close chat"
+                  className="grid h-8 w-8 place-items-center text-white/80 hover:text-white"
+                >
+                  <X size={18} />
+                </button>
+              </div>
             </div>
 
             <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-4 space-y-3 bg-dark">
@@ -122,6 +196,16 @@ export default function ChatWidget() {
                   </div>
                 </div>
               ))}
+              {/* Live (not-yet-final) words while the visitor is speaking. */}
+              {voice.listening && (
+                <div className="flex items-end gap-2 justify-end">
+                  <div className="max-w-[85%] rounded-2xl rounded-br-sm px-4 py-2.5 text-sm text-muted bg-white/5 border-dashed border-accent/50 flex items-center gap-2">
+                    <span className="mic-pulse inline-block h-2 w-2 shrink-0 rounded-full bg-accent" />
+                    <span className="break-words">{voice.interim || 'Listening… speak your question'}</span>
+                  </div>
+                </div>
+              )}
+
               {loading && (
                 <div className="flex items-end gap-2 justify-start">
                   <span className="mb-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full bg-linear-to-br from-primary to-secondary">
@@ -134,42 +218,76 @@ export default function ChatWidget() {
               )}
             </div>
 
+            {voice.error && (
+              <p className="px-4 pb-1 shrink-0 text-[11px] font-mono text-amber-300">{voice.error}</p>
+            )}
+
             <div className="p-3 border-t border-white/10 flex items-end gap-2 shrink-0 bg-dark">
               <textarea
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={handleKeyDown}
-                placeholder="Type your question..."
+                placeholder={voice.listening ? 'Listening…' : 'Type or speak your question...'}
                 rows={1}
                 className="flex-1 bg-white/5 border border-white/10 rounded-xl px-3 py-2.5 text-sm outline-none focus:border-accent resize-none max-h-24"
               />
-              <button onClick={send} disabled={loading || !input.trim()}
+              {voice.supported && (
+                <button
+                  onClick={toggleMic}
+                  title={voice.listening ? 'Stop listening' : 'Ask by voice'}
+                  aria-label={voice.listening ? 'Stop listening' : 'Ask by voice'}
+                  className={`shrink-0 w-10 h-10 flex items-center justify-center rounded-xl border transition-colors ${
+                    voice.listening
+                      ? 'bg-red-500/20 border-red-400 text-red-300'
+                      : 'bg-white/5 border-white/10 text-light hover:border-accent'
+                  }`}
+                >
+                  {voice.listening ? <MicOff size={16} className="mic-pulse" /> : <Mic size={16} />}
+                </button>
+              )}
+              <button onClick={() => send()} disabled={loading || !input.trim()}
                 className="shrink-0 w-10 h-10 flex items-center justify-center rounded-xl bg-linear-to-r from-primary to-secondary text-white disabled:opacity-40">
                 <Send size={16} />
               </button>
             </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
-      <motion.button
-        onClick={() => setOpen(!open)}
-        whileHover={{ scale: 1.08 }}
-        whileTap={{ scale: 0.92 }}
-        title={open ? 'Close chat' : 'Chat with my AI assistant'}
-        aria-label={open ? 'Close chat' : 'Open chat'}
-        className="relative w-16 h-16 rounded-full bg-linear-to-br from-primary to-secondary text-white flex items-center justify-center shadow-lg shadow-primary/40"
-      >
-        {open ? (
-          <X size={24} />
-        ) : (
-          <>
-            <SupportAvatar size={40} waving />
-            {/* “available now” cue */}
-            <span className="support-online-dot absolute bottom-1 right-1 h-3.5 w-3.5 rounded-full bg-emerald-400" />
-          </>
-        )}
-      </motion.button>
-    </div>
+        {/*
+          Launcher — bottom-right, inside the same fixed container as the panel,
+          so the pair stack vertically and never drift apart. The old curved
+          "ASK ANYTHING ABOUT ME" ring was removed: it forced a 180px box around
+          a 64px button, which is what kept pushing the launcher to the top of
+          the screen.
+        */}
+        <motion.div
+          whileHover={{ scale: 1.06 }}
+          whileTap={{ scale: 0.94 }}
+          className="relative grid place-items-center mt-3"
+        >
+          <button
+            onClick={toggleOpen}
+            title={open ? 'Close chat' : 'Chat with my AI assistant'}
+            aria-label={
+              open
+                ? 'Close chat'
+                : 'Ask anything about me — chat with my AI assistant, by typing or by voice'
+            }
+            className="relative w-16 h-16 rounded-full bg-linear-to-br from-primary to-secondary text-white flex items-center justify-center shadow-lg shadow-primary/40"
+          >
+            {open ? (
+              <X size={24} />
+            ) : (
+              <>
+                <SupportAvatar size={40} waving={voice.listening} />
+                {/* “available now” cue */}
+                <span className="support-online-dot absolute bottom-1 right-1 h-3.5 w-3.5 rounded-full bg-emerald-400" />
+              </>
+            )}
+          </button>
+        </motion.div>
+      </div>
+    </>
   );
 }

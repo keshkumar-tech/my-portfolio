@@ -4,6 +4,7 @@ import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
 import ProtectedRoute from "./components/ProtectedRoute";
 import AdminLayout from "./components/AdminLayout";
+import ChatWidget from "./components/ChatWidget";
 
 import Home from "./pages/Home";
 import About from "./pages/About";
@@ -52,6 +53,11 @@ export default function App() {
   return (
     <>
       <ScrollToTop />
+      {/*
+        The AI assistant lives here, outside <Routes>, so it follows the
+        visitor onto every screen — the public pages and the admin dashboard.
+      */}
+      <ChatWidget />
       <Routes>
         {/* Public site */}
         <Route

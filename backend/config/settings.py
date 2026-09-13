@@ -1,8 +1,43 @@
 import os
 from pathlib import Path
 from datetime import timedelta
-
 BASE_DIR = Path(__file__).resolve().parent.parent
+# --------------------------------------------------------------------
+# .env loader
+#
+# The project ships no dotenv dependency, so the backend reads a plain
+# `backend/.env` file itself. Values already present in the real environment
+# win, so `set OPENROUTER_API_KEY=...` still overrides the file - which is how
+# a production deploy should inject secrets.
+#
+# Format: one KEY=value per line. `#` starts a comment, surrounding quotes are
+# stripped, and `export KEY=value` is tolerated (copy/paste from a shell).
+# --------------------------------------------------------------------
+def _load_dotenv(path: Path) -> None:
+    if not path.is_file():
+        return
+    try:
+        lines = path.read_text(encoding='utf-8').splitlines()
+    except OSError:
+        return
+    for raw in lines:
+        line = raw.strip()
+        if not line or line.startswith('#'):
+            continue
+        if line.startswith('export '):
+            line = line[len('export '):].lstrip()
+        key, sep, value = line.partition('=')
+        if not sep:
+            continue
+        key = key.strip()
+        value = value.strip()
+        # Strip one layer of matching quotes.
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in ('"', "'"):
+            value = value[1:-1]
+        # Never clobber a real environment variable.
+        if key and key not in os.environ:
+            os.environ[key] = value
+_load_dotenv(BASE_DIR / '.env')
 
 SECRET_KEY = 'django-insecure-CHANGE-THIS-SECRET-KEY-IN-PRODUCTION'
 DEBUG = True

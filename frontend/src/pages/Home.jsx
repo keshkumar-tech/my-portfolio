@@ -5,7 +5,6 @@ import Reveal from '../components/Reveal';
 import api, { API_BASE } from '../api/axios';
 import useSiteContent from '../hooks/useSiteContent';
 import { Briefcase, FolderGit2, Users } from 'lucide-react';
-import ChatWidget from '../components/ChatWidget';
 
 const HOME_DEFAULTS = {
   hero_eyebrow: 'Welcome to my portfolio',
@@ -175,7 +174,6 @@ export default function Home() {
           <Link to="/achievements" className="inline-block mt-6 text-accent font-mono text-sm hover:underline">See all →</Link>
         </Reveal>
       </section>
-      <ChatWidget />
     </div>
   );
 }

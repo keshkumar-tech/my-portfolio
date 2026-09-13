@@ -293,9 +293,23 @@ h1, h2, h3, h4, h5, h6 {
   animation: support-wave-anim 2.6s ease-in-out infinite;
 }
 
+/* ---- Voice mode ----------------
+   The mic button, the "Listening..." dot and the status pill all pulse while
+   the microphone is live, so it is obvious at a glance that the assistant is
+   hearing you rather than waiting for typing. */
+@keyframes mic-pulse-anim {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.85); }
+}
+
+.mic-pulse {
+  animation: mic-pulse-anim 1.1s ease-in-out infinite;
+}
+
 /* Respect users who ask for reduced motion. */
 @media (prefers-reduced-motion: reduce) {
-  .support-wave {
+  .support-wave,
+  .mic-pulse {
     animation: none;
   }
 }
