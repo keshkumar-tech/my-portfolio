@@ -92,3 +92,20 @@ Thumbs.db
 # ------------------------------------------------------------------
 _tmp_*
 *.zip
+_*.xml
+_*.png
+_*.jpg
+_*.jpeg
+_*.json
+current_screen.png
+backend/check_*.py
+backend/fix_*.py
+backend/show_*.py
+mobile/.expo-dbg/
+mobile/_e2e-*.xml
+mobile/_probe*.py
+mobile/check*.xml
+mobile/dump*.ps1
+mobile/test-*.png
+mobile/t*.png
+mobile/ui*.xml
