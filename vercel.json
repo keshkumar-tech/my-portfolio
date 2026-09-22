@@ -8,6 +8,7 @@
     "backend": {
       "root": "backend/",
       "entrypoint": "config.wsgi:application",
+      "includeFiles": "**",
       "buildCommand": "python manage.py collectstatic --noinput && python manage.py migrate --noinput"
     }
   },
