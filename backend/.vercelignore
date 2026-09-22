@@ -1,0 +1,21 @@
+# Keep Vercel's build upload small and fast.
+# This folder is deployed as its own Vercel project (root = backend/).
+
+# Local virtualenvs — Vercel installs from requirements.txt itself.
+.venv/
+venv/
+
+# The 12 MB dumpdata fixture is only used locally to seed Neon; it must not
+# ship inside the serverless function.
+data_backup.json
+
+# Local SQLite database + generated static bundles.
+db.sqlite3
+staticfiles/
+
+# Local secrets and tooling caches.
+.env
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
