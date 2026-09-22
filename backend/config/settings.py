@@ -39,9 +39,22 @@ def _load_dotenv(path: Path) -> None:
             os.environ[key] = value
 _load_dotenv(BASE_DIR / '.env')
 
-SECRET_KEY = 'django-insecure-CHANGE-THIS-SECRET-KEY-IN-PRODUCTION'
-DEBUG = True
-ALLOWED_HOSTS = ['*']
+SECRET_KEY = os.environ.get(
+    'SECRET_KEY',
+    'django-insecure-CHANGE-THIS-SECRET-KEY-IN-PRODUCTION',
+)
+
+# DEBUG defaults to True so local development is unchanged. Production sets
+# DEBUG=False in the environment (see vercel.json / Vercel dashboard).
+DEBUG = os.environ.get('DEBUG', 'True').lower() in ('1', 'true', 'yes', 'on')
+
+# ALLOWED_HOSTS is comma-separated. Defaults to '*' so nothing breaks locally;
+# production sets it to the Vercel domain(s), e.g. ".vercel.app,mydomain.com".
+ALLOWED_HOSTS = [
+    h.strip()
+    for h in os.environ.get('ALLOWED_HOSTS', '*').split(',')
+    if h.strip()
+]
 
 INSTALLED_APPS = [
     'django.contrib.admin',
@@ -59,6 +72,10 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     'corsheaders.middleware.CorsMiddleware',
     'django.middleware.security.SecurityMiddleware',
+    # WhiteNoise serves Django's static files (admin CSS/JS, DRF browsable API)
+    # directly from the serverless function - required in production, harmless
+    # in local development where runserver serves them itself.
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -94,33 +111,30 @@ WSGI_APPLICATION = 'config.wsgi.application'
 
 # --------------------------------------------------------------------
 # DATABASE
-# Defaults to SQLite so the project runs immediately after extraction.
-# To use MySQL (matches the provided database/schema.sql):
-#   1) pymysql is already in requirements.txt
-#   2) Uncomment the MySQL block below and comment out the SQLite block
-#   3) Create a database named `portfolio_db` in MySQL Workbench and
-#      import database/schema.sql
+# Local development keeps SQLite (unchanged, zero setup).
+# Production sets DATABASE_URL (Vercel Postgres / Neon / Supabase / any
+# externally reachable database) and it is used automatically.
+# The MySQL block below remains available for a MySQL DATABASE_URL too.
 # --------------------------------------------------------------------
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
-    }
-}
+DATABASE_URL = os.environ.get('DATABASE_URL', '').strip()
 
-# import pymysql
-# pymysql.install_as_MySQLdb()
-# DATABASES = {
-#     'default': {
-#         'ENGINE': 'django.db.backends.mysql',
-#         'NAME': 'portfolio_db',
-#         'USER': 'root',
-#         'PASSWORD': 'your_mysql_password',
-#         'HOST': '127.0.0.1',
-#         'PORT': '3306',
-#         'OPTIONS': {'charset': 'utf8mb4'},
-#     }
-# }
+if DATABASE_URL:
+    import dj_database_url
+
+    DATABASES = {
+        'default': dj_database_url.parse(
+            DATABASE_URL,
+            conn_max_age=600,
+            conn_health_checks=True,
+        )
+    }
+else:
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.sqlite3',
+            'NAME': BASE_DIR / 'db.sqlite3',
+        }
+    }
 
 AUTH_PASSWORD_VALIDATORS = [
     {'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator'},
@@ -135,6 +149,18 @@ USE_TZ = True
 STATIC_URL = 'static/'
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
+
+# WhiteNoise: collect static files into STATIC_ROOT and serve the compressed,
+# hashed bundles from the serverless function in production.
+STATIC_ROOT = BASE_DIR / 'staticfiles'
+STORAGES = {
+    'default': {
+        'BACKEND': 'django.core.files.storage.FileSystemStorage',
+    },
+    'staticfiles': {
+        'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage',
+    },
+}
 
 # Uploaded documents are previewed inline in an <iframe> by the admin UI
 # (Documents page) and the portfolio resume viewer. Django's
@@ -177,6 +203,40 @@ SIMPLE_JWT = {
 }
 
 CORS_ALLOW_ALL_ORIGINS = True
+
+# --------------------------------------------------------------------
+# CORS / CSRF (production)
+#
+# Locally the frontend (Vite) and this API are different origins, so CORS is
+# wide open by default - behaviour unchanged. In production the frontend and
+# API share one Vercel domain, but DRF's async admin/login still need the
+# deployment's own origin trusted for CSRF.
+#
+# Set CORS_ALLOWED_ORIGINS and CSRF_TRUSTED_ORIGINS in the Vercel dashboard as
+# comma-separated lists, e.g. "https://my-portfolio.vercel.app". When
+# CORS_ALLOWED_ORIGINS is set it replaces the allow-all default above.
+# --------------------------------------------------------------------
+_cors_origins = [
+    o.strip()
+    for o in os.environ.get('CORS_ALLOWED_ORIGINS', '').split(',')
+    if o.strip()
+]
+if _cors_origins:
+    CORS_ALLOW_ALL_ORIGINS = False
+    CORS_ALLOWED_ORIGINS = _cors_origins
+
+CSRF_TRUSTED_ORIGINS = [
+    o.strip()
+    for o in os.environ.get('CSRF_TRUSTED_ORIGINS', '').split(',')
+    if o.strip()
+]
+
+# Trust the proxy headers Vercel sends so Django builds correct absolute URLs
+# and detects HTTPS (needed for secure cookies / CSRF origin checks).
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+if not DEBUG:
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
 
 # --------------------------------------------------------------------
 # AI CHAT AGENT

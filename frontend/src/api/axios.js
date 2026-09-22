@@ -1,6 +1,16 @@
 import axios from 'axios';
 
-export const API_BASE = 'http://127.0.0.1:8000/api';
+// ---------------------------------------------------------------------------
+// API base URL
+//
+// Local development keeps talking to the Django dev server on 127.0.0.1:8000
+// (unchanged). Production is configured with VITE_API_URL at build time; when
+// it is not set we fall back to a same-origin `/api`, which is correct for the
+// single Vercel deployment where the frontend and Django API share one domain
+// (see vercel.json rewrites).
+export const API_BASE =
+  import.meta.env.VITE_API_URL ||
+  (import.meta.env.PROD ? '/api' : 'http://127.0.0.1:8000/api');
 
 const api = axios.create({ baseURL: API_BASE });
 
