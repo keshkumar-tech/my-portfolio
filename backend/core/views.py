@@ -21,7 +21,7 @@ from rest_framework.permissions import IsAuthenticated, AllowAny
 from .models import (
     Profile, Project, ProjectFolder, ProjectFile, Certificate, Resume,
     NoteFolder, Note, SocialLink, Experience, Skill, SiteContent, OTP,
-    ActivityLog, PersonalDocument
+    ActivityLog, PersonalDocument, FAQ, ContactMessage
 )
 from .ai_knowledge import (
     CONTACT_EMAIL,
@@ -33,7 +33,7 @@ from .serializers import (
     ProfileSerializer, ProjectSerializer, ProjectDetailSerializer, ProjectFolderSerializer,
     ProjectFileSerializer, CertificateSerializer, ResumeSerializer, NoteFolderSerializer,
     NoteSerializer, SocialLinkSerializer, ExperienceSerializer, SkillSerializer, SiteContentSerializer,
-    PersonalDocumentSerializer
+    PersonalDocumentSerializer, FAQSerializer, ContactMessageSerializer
 )
 
 
@@ -172,6 +172,132 @@ def chat_view(request):
         status=502,
     )
 
+
+# ---------- CONTACT ----------
+
+def _send_whatsapp(message):
+    """Deliver `message` to the owner's WhatsApp.
+
+    Returns True when a provider accepted it. Two providers are supported so a
+    free personal setup works out of the box, while a proper Twilio account can
+    be swapped in for production:
+
+      1. CallMeBot - a free personal-number API (needs an apikey obtained by
+         messaging their bot once, see settings for instructions).
+      2. Twilio WhatsApp - the official route.
+
+    Neither is required: with nothing configured this returns False and the
+    caller still stores the message + offers a tap-to-send link, so a contact
+    form submission is never silently lost.
+    """
+    import requests
+    number = getattr(settings, 'WHATSAPP_NUMBER', '')
+    if not number:
+        return False, 'No WhatsApp number configured'
+    text = (message or '').strip()
+    if not text:
+        return False, 'Nothing to send'
+
+    # --- 1. CallMeBot ---
+    # Note on the response: CallMeBot replies with HTTP 200 even when it rejects
+    # the request, and puts the real outcome in the body. Checking only the
+    # status code would report a false success, so the body is inspected too.
+    apikey = getattr(settings, 'WHATSAPP_CALLMEBOT_APIKEY', '')
+    if apikey:
+        try:
+            resp = requests.get(
+                'https://api.callmebot.com/whatsapp.php',
+                params={'phone': '+' + number.lstrip('+'), 'text': text, 'apikey': apikey},
+                timeout=20,
+            )
+            body = (resp.text or '').strip()
+            print('--- CALLMEBOT RESPONSE ---', resp.status_code, body[:200])
+            if resp.status_code != 200:
+                return False, f'CallMeBot HTTP {resp.status_code}: {body[:120]}'
+            low = body.lower()
+            # Explicit failure markers CallMeBot uses.
+            if any(bad in low for bad in ('error', 'invalid', 'not allowed', 'exceeded')):
+                return False, f'CallMeBot rejected: {body[:150]}'
+            # A successful send echoes the message text back.
+            return True, ''
+        except requests.exceptions.RequestException as e:
+            return False, f'CallMeBot error: {e}'
+
+    # --- 2. Twilio WhatsApp ---
+    sid = getattr(settings, 'TWILIO_ACCOUNT_SID', '')
+    token = getattr(settings, 'TWILIO_AUTH_TOKEN', '')
+    sender = getattr(settings, 'TWILIO_WHATSAPP_FROM', '')
+    if sid and token and sender:
+        try:
+            resp = requests.post(
+                f'https://api.twilio.com/2010-04-01/Accounts/{sid}/Messages.json',
+                auth=(sid, token),
+                data={
+                    'From': sender if sender.startswith('whatsapp:') else 'whatsapp:' + sender,
+                    'To': 'whatsapp:+' + number.lstrip('+'),
+                    'Body': text,
+                },
+                timeout=20,
+            )
+            if resp.status_code in (200, 201):
+                return True, ''
+            return False, f'Twilio {resp.status_code}: {resp.text[:120]}'
+        except requests.exceptions.RequestException as e:
+            return False, f'Twilio error: {e}'
+
+    return False, 'No WhatsApp provider configured (set WHATSAPP_CALLMEBOT_APIKEY or Twilio creds)'
+
+@api_view(['POST'])
+@permission_classes([AllowAny])
+def contact_view(request):
+    """Public Contact form.
+
+    Saves the message, then mirrors it to the owner's WhatsApp so they are
+    notified on their phone immediately. A WhatsApp failure never fails the
+    request - the message is already stored, and the response reports
+    `whatsapp_sent` so the UI can offer a direct tap-to-send fallback.
+    """
+    name = (request.data.get('name') or '').strip()
+    phone = (request.data.get('phone') or '').strip()
+    message = (request.data.get('message') or '').strip()
+
+    if not name or not phone or not message:
+        return Response({'detail': 'Name, phone number and message are all required.'}, status=400)
+    if len(message) > 4000:
+        return Response({'detail': 'That message is too long (4000 characters max).'}, status=400)
+
+    record = ContactMessage.objects.create(name=name, phone=phone, message=message)
+
+    # The visitor's number goes in the text as well, so the owner can reply
+    # straight from the WhatsApp notification without opening the dashboard.
+    text = (
+        f"New portfolio enquiry\n\n"
+        f"Name: {name}\n"
+        f"Phone: {phone}\n\n"
+        f"{message}"
+    )
+    sent, err = _send_whatsapp(text)
+    if sent:
+        record.whatsapp_sent = True
+        record.save(update_fields=['whatsapp_sent'])
+    else:
+        record.whatsapp_error = (err or '')[:255]
+        record.save(update_fields=['whatsapp_error'])
+        # Logged to the server console so a misconfigured provider is visible
+        # during development rather than silently swallowed.
+        print('--- WHATSAPP NOT SENT ---', err)
+
+    number = getattr(settings, 'WHATSAPP_NUMBER', '')
+    wa_link = ''
+    if number:
+        from urllib.parse import quote
+        wa_link = f"https://wa.me/{number}?text={quote(text)}"
+
+    return Response({
+        'detail': 'Thanks! Your message has been received.',
+        'whatsapp_sent': sent,
+        'whatsapp_link': wa_link,
+    }, status=201)
 
 @api_view(['POST'])
 @permission_classes([AllowAny])
@@ -380,6 +506,7 @@ class BaseAdminViewSet(viewsets.ModelViewSet):
 _TRACKED_FIELDS = {'updated_at', 'created_at', 'uploaded_at'}
 _FIELD_NAMES = {
     'zip_file': 'ZIP file', 'thumbnail': 'thumbnail', 'is_primary': 'primary',
+    'project_type': 'project type',
     'live_url': 'live URL', 'repo_url': 'repo URL', 'tech_stack': 'tech stack',
     'full_name': 'full name', 'is_binary': 'binary', 'uploaded_file': 'file',
     'parent': 'parent folder', 'folder': 'folder', 'is_current': 'current',
@@ -441,7 +568,7 @@ def _activity_detail(instance):
         project = getattr(instance, 'project', None)
         return f"Folder · {project.title}" if project else 'Project folder'
     if cls == 'Project':
-        return f"Project · {instance.get_status_display()}"
+        return f"{instance.get_project_type_display()} · {instance.get_status_display()}"
     if cls == 'NoteFolder':
         parent = getattr(instance, 'parent', None)
         return f"Folder · in {parent.name}" if parent else 'Note folder'
@@ -454,6 +581,7 @@ def _activity_detail(instance):
         'Certificate': 'Certificate', 'SocialLink': 'Social link',
         'Experience': 'Experience', 'Skill': 'Skill',
         'SiteContent': 'Site content', 'Profile': 'Profile',
+        'FAQ': 'FAQ', 'ContactMessage': 'Contact message',
     }
     return labels.get(cls, cls)
 
@@ -477,6 +605,13 @@ class ProjectViewSet(BaseAdminViewSet):
     serializer_class = ProjectSerializer
     activity_type = 'project'
 
+    def get_queryset(self):
+        qs = super().get_queryset()
+        # ?type=web | app  -> the Web / App tabs on the public site and in admin.
+        project_type = self.request.query_params.get('type')
+        if project_type in ('web', 'app'):
+            qs = qs.filter(project_type=project_type)
+        return qs
     def get_serializer_class(self):
         if self.action == 'retrieve':
             return ProjectDetailSerializer
@@ -579,6 +714,18 @@ class ProjectFileViewSet(BaseAdminViewSet):
         return qs
 
 
+class FAQViewSet(BaseAdminViewSet):
+    queryset = FAQ.objects.all()
+    serializer_class = FAQSerializer
+    activity_type = 'faq'
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        # The public site only wants visible FAQs; admin passes ?all=1 to see
+        # (and re-enable) the hidden ones too.
+        if not self.request.query_params.get('all'):
+            qs = qs.filter(is_active=True)
+        return qs
 class CertificateViewSet(BaseAdminViewSet):
     queryset = Certificate.objects.all()
     serializer_class = CertificateSerializer
@@ -748,8 +895,13 @@ def dashboard_stats(request):
     active = Project.objects.filter(status='active').count()
     in_progress = Project.objects.filter(status='in_progress').count()
     completed = Project.objects.filter(status='completed').count()
+    total_web_projects = Project.objects.filter(project_type='web').count()
+    total_app_projects = Project.objects.filter(project_type='app').count()
 
     total_files = ProjectFile.objects.count()
+    total_faqs = FAQ.objects.count()
+    faqs_hidden = FAQ.objects.filter(is_active=False).count()
+    total_messages = ContactMessage.objects.count()
     total_notes = Note.objects.count()
     total_note_folders = NoteFolder.objects.count()
     total_links = SocialLink.objects.count()
@@ -788,6 +940,7 @@ def dashboard_stats(request):
             'title': p.title,
             'files': p.files.count(),
             'status': p.get_status_display(),
+            'project_type': p.get_project_type_display(),
             'has_zip': bool(p.zip_file),
         })
     top_projects.sort(key=lambda x: x['files'], reverse=True)
@@ -819,6 +972,8 @@ def dashboard_stats(request):
     return Response({
         # existing keys kept for backward-compat
         'total_projects': total_projects,
+        'total_web_projects': total_web_projects,
+        'total_app_projects': total_app_projects,
         'active_projects': active,
         'in_progress_projects': in_progress,
         'completed_projects': completed,
@@ -830,6 +985,9 @@ def dashboard_stats(request):
         ],
         # new rich payload
         'total_notes': total_notes,
+        'total_faqs': total_faqs,
+        'faqs_hidden': faqs_hidden,
+        'total_messages': total_messages,
         'total_note_folders': total_note_folders,
         'total_links': total_links,
         'total_skills': total_skills,

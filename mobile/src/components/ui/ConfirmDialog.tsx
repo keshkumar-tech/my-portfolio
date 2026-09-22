@@ -33,7 +33,12 @@ export function ConfirmDialog({
   onConfirm,
   onCancel,
 }: Props) {
-  const { colors, radius, spacing, typography, shadows } = useTheme();
+  const { colors, radius, spacing, typography, shadows, accentAt } = useTheme();
+
+  // Destructive actions stay red (that colour is meaningful); everything else
+  // takes the rotating brand accent so dialogs feel part of the theme.
+  const accent = destructive ? null : accentAt(0);
+  const tint = destructive ? colors.danger : (accent?.base ?? colors.accent);
 
   return (
     <Modal
@@ -51,20 +56,36 @@ export function ConfirmDialog({
             styles.box,
             {
               backgroundColor: colors.card,
-              borderColor: colors.border,
+              // Accent-tinted edge instead of a flat grey border.
+              borderColor: destructive
+                ? colors.danger + "66"
+                : (accent?.base ?? colors.accent),
+              borderWidth: 1.5,
               borderRadius: radius.xxl,
               padding: spacing.xxl,
               ...shadows.lg,
             },
           ]}
         >
+          {/* Colourful top rail — the mobile twin of `.modal-vivid::before`. */}
+          <View
+            pointerEvents="none"
+            style={[
+              styles.rail,
+              {
+                backgroundColor: tint,
+                borderTopLeftRadius: radius.xxl,
+                borderTopRightRadius: radius.xxl,
+              },
+            ]}
+          />
           <View
             style={[
               styles.icon,
               {
                 backgroundColor: destructive
                   ? colors.dangerSoft
-                  : colors.infoSoft,
+                  : (accent?.tint ?? colors.infoSoft),
                 borderRadius: radius.pill,
               },
             ]}
@@ -72,7 +93,7 @@ export function ConfirmDialog({
             <Ionicons
               name={destructive ? "trash-outline" : "help-circle-outline"}
               size={26}
-              color={destructive ? colors.danger : colors.accent}
+              color={tint}
             />
           </View>
 
@@ -104,6 +125,10 @@ export function ConfirmDialog({
                   borderColor: colors.borderStrong,
                   borderRadius: radius.pill,
                   opacity: pressed ? 0.8 : 1,
+                  // Cancel fills with the accent on press, like `btn-ghost-vivid`.
+                  backgroundColor: pressed
+                    ? (accent?.tint ?? colors.surface)
+                    : "transparent",
                 },
               ]}
             >
@@ -118,10 +143,11 @@ export function ConfirmDialog({
               style={({ pressed }) => [
                 styles.btn,
                 {
-                  backgroundColor: destructive ? colors.danger : colors.accent,
-                  borderColor: destructive ? colors.danger : colors.accent,
+                  backgroundColor: tint,
+                  borderColor: tint,
                   borderRadius: radius.pill,
                   opacity: loading ? 0.6 : pressed ? 0.85 : 1,
+                  ...(pressed ? null : shadows.sm),
                 },
               ]}
             >
@@ -155,6 +181,13 @@ const styles = StyleSheet.create({
     height: 56,
     alignItems: "center",
     justifyContent: "center",
+  },
+  rail: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 4,
   },
   actions: { flexDirection: "row", alignSelf: "stretch" },
   btn: {

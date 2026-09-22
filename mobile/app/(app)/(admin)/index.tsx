@@ -14,6 +14,7 @@ import { useAsync } from "../../../src/hooks/useAsync";
 import { useAuth } from "../../../src/context/AuthProvider";
 import { useTheme } from "../../../src/theme";
 import {
+  AccentIcon,
   Badge,
   BarChart,
   Card,
@@ -47,7 +48,7 @@ import type { ActivityEntry, DashboardStats } from "../../../src/types";
  * keep every number visible without horizontal scrolling.
  */
 export default function AdminDashboard() {
-  const { colors, spacing, typography } = useTheme();
+  const { colors, spacing, typography, accentAt } = useTheme();
   const router = useRouter();
   const { isViewer, user } = useAuth();
   const [expandedActivity, setExpandedActivity] = useState<number | null>(null);
@@ -100,6 +101,20 @@ export default function AdminDashboard() {
       icon: "folder-open-outline",
       to: "/(app)/(admin)/projects",
       tone: colors.accent,
+    },
+    {
+      label: "Web Projects",
+      value: s.total_web_projects ?? 0,
+      icon: "globe-outline",
+      to: "/(app)/(admin)/projects?type=web",
+      tone: colors.info,
+    },
+    {
+      label: "App Projects",
+      value: s.total_app_projects ?? 0,
+      icon: "phone-portrait-outline",
+      to: "/(app)/(admin)/projects?type=app",
+      tone: colors.success,
     },
     {
       label: "Code Files",
@@ -254,13 +269,14 @@ export default function AdminDashboard() {
 
       {/* ---- 2. Primary stat cards (tappable) ---- */}
       <View style={styles.grid}>
-        {primaryCards.map((c) => (
+        {primaryCards.map((c, i) => (
           <StatCard
             key={c.label}
             icon={c.icon}
             value={c.value}
             label={c.label}
             tone={c.tone}
+            accentIndex={i}
             onPress={() => router.push(c.to as never)}
           />
         ))}
@@ -268,13 +284,14 @@ export default function AdminDashboard() {
 
       {/* ---- 3. Secondary stat cards (tappable) ---- */}
       <View style={styles.grid}>
-        {secondaryCards.map((c) => (
+        {secondaryCards.map((c, i) => (
           <StatCard
             key={c.label}
             icon={c.icon}
             value={c.value}
             label={c.label}
             tone={colors.accent}
+            accentIndex={i + 1}
             compact
             onPress={() => router.push(c.to as never)}
           />
@@ -285,7 +302,7 @@ export default function AdminDashboard() {
       <Card style={{ gap: spacing.md }}>
         <CardHeading icon="trending-up" title="Quick Actions" />
         <View style={styles.grid}>
-          {quickLinks.map((q) => (
+          {quickLinks.map((q, i) => (
             <Pressable
               key={q.label}
               onPress={() => router.push(q.to as never)}
@@ -293,15 +310,17 @@ export default function AdminDashboard() {
               style={({ pressed }) => [
                 styles.quickTile,
                 {
-                  backgroundColor: pressed ? colors.surfaceStrong : colors.surface,
-                  borderColor: colors.border,
+                  backgroundColor: pressed
+                    ? colors.surfaceStrong
+                    : accentAt(i).tint,
+                  borderColor: accentAt(i).base,
                   borderWidth: StyleSheet.hairlineWidth,
                   borderRadius: 12,
                   padding: spacing.sm,
                 },
               ]}
             >
-              <Ionicons name={q.icon} size={18} color={colors.accent} />
+              <AccentIcon icon={q.icon} accentIndex={i} size={30} />
               <Text
                 style={[typography.caption, { color: colors.text, textAlign: "center" }]}
                 numberOfLines={2}
@@ -398,9 +417,9 @@ export default function AdminDashboard() {
 
         <CardHeading icon="people" title="Team Access" />
         <View style={styles.teamRow}>
-          <TeamStat label="Admins" value={s.total_admins} />
-          <TeamStat label="Viewers" value={s.total_viewers} />
-          <TeamStat label="Total" value={s.total_accounts} />
+          <TeamStat label="Admins" value={s.total_admins} accentIndex={0} />
+          <TeamStat label="Viewers" value={s.total_viewers} accentIndex={1} />
+          <TeamStat label="Total" value={s.total_accounts} accentIndex={2} />
         </View>
       </Card>
 
@@ -408,7 +427,7 @@ export default function AdminDashboard() {
       <Card style={{ gap: spacing.md }}>
         <CardHeading icon="folder-open" title="Top Projects by Files" />
         {s.top_projects?.length ? (
-          s.top_projects.map((p) => (
+          s.top_projects.map((p, i) => (
             <Pressable
               key={p.id}
               // Web: navigate(`/admin/code-viewer?project=${p.id}`)
@@ -419,20 +438,15 @@ export default function AdminDashboard() {
               style={({ pressed }) => [
                 styles.topProjectRow,
                 {
-                  backgroundColor: pressed ? colors.surfaceStrong : colors.surface,
+                  backgroundColor: pressed
+                    ? colors.surfaceStrong
+                    : colors.surface,
                   borderRadius: 12,
                   padding: spacing.md,
                 },
               ]}
             >
-              <View
-                style={[
-                  styles.topProjectIcon,
-                  { backgroundColor: colors.infoSoft, borderRadius: 10 },
-                ]}
-              >
-                <Ionicons name="folder-open" size={16} color={colors.accent} />
-              </View>
+              <AccentIcon icon="folder-open" accentIndex={i} size={36} />
 
               <View style={{ flex: 1, gap: 2 }}>
                 <Text
@@ -515,6 +529,7 @@ function StatCard({
   tone,
   onPress,
   compact,
+  accentIndex = 0,
 }: {
   icon: keyof typeof Ionicons.glyphMap;
   value: number;
@@ -522,8 +537,10 @@ function StatCard({
   tone: string;
   onPress: () => void;
   compact?: boolean;
+  accentIndex?: number;
 }) {
-  const { colors, spacing, typography, radius } = useTheme();
+  const { colors, spacing, typography, radius, accentAt } = useTheme();
+  const accent = accentAt(accentIndex);
 
   return (
     <Pressable
@@ -534,7 +551,8 @@ function StatCard({
         styles.metric,
         {
           backgroundColor: pressed ? colors.surfaceStrong : colors.surface,
-          borderColor: colors.border,
+          // Each metric carries its own accent edge + soft tint.
+          borderColor: pressed ? accent.base : accent.base + "66",
           borderRadius: radius.xl,
           borderWidth: StyleSheet.hairlineWidth,
           padding: compact ? spacing.sm : spacing.md,
@@ -542,11 +560,11 @@ function StatCard({
         },
       ]}
     >
-      <Ionicons name={icon} size={compact ? 17 : 20} color={tone} />
+      <AccentIcon icon={icon} accentIndex={accentIndex} size={compact ? 28 : 34} />
       <Text
         style={[
           compact ? typography.h4 : typography.h3,
-          { color: colors.text, fontSize: compact ? 18 : 22 },
+          { color: accent.base, fontSize: compact ? 18 : 22 },
         ]}
       >
         {value}
@@ -561,20 +579,31 @@ function StatCard({
   );
 }
 
-function TeamStat({ label, value }: { label: string; value: number }) {
-  const { colors, spacing, typography, radius } = useTheme();
+function TeamStat({
+  label,
+  value,
+  accentIndex = 0,
+}: {
+  label: string;
+  value: number;
+  accentIndex?: number;
+}) {
+  const { colors, spacing, typography, radius, accentAt } = useTheme();
+  const accent = accentAt(accentIndex);
   return (
     <View
       style={{
         flex: 1,
         alignItems: "center",
         gap: 2,
-        backgroundColor: colors.surface,
+        backgroundColor: accent.tint,
+        borderColor: accent.base + "55",
+        borderWidth: StyleSheet.hairlineWidth,
         borderRadius: radius.md,
         paddingVertical: spacing.sm,
       }}
     >
-      <Text style={[typography.h4, { color: colors.text }]}>{value}</Text>
+      <Text style={[typography.h4, { color: accent.base }]}>{value}</Text>
       <Text style={[typography.caption, { color: colors.muted }]}>{label}</Text>
     </View>
   );

@@ -125,7 +125,7 @@ const prismLanguageName = (language) => {
   return aliases[normalized] || normalized || "text";
 };
 
-function SimpleEditor({ value, onValueChange, highlight, style }) {
+function SimpleEditor({ value, onValueChange, highlight, style, readOnly }) {
   const taRef = useRef(null);
   const preRef = useRef(null);
 
@@ -137,6 +137,7 @@ function SimpleEditor({ value, onValueChange, highlight, style }) {
   };
 
   const handleKeyDown = (e) => {
+    if (readOnly) return;
     if (e.key === "Tab") {
       e.preventDefault();
 
@@ -206,6 +207,7 @@ function SimpleEditor({ value, onValueChange, highlight, style }) {
         onChange={(e) => onValueChange(e.target.value)}
         onScroll={syncScroll}
         onKeyDown={handleKeyDown}
+        readOnly={readOnly}
         spellCheck={false}
         style={{
           ...sharedStyle,
@@ -400,6 +402,8 @@ function TreeFolder({
 export default function CodeViewer() {
   const { isViewer } = useAuth();
   const [searchParams] = useSearchParams();
+  const projectId = searchParams.get("project");
+  const fileId = searchParams.get("file");
 
   const [projects, setProjects] = useState([]);
   const [activeProject, setActiveProject] = useState(null);
@@ -432,33 +436,19 @@ export default function CodeViewer() {
   }, []);
 
   useEffect(() => {
-    const pid = searchParams.get("project");
+    if (!projectId || !projects.length) return;
 
-    if (pid && projects.length) {
-      const proj = projects.find((p) => String(p.id) === pid);
-
-      if (proj) {
-        openProject(proj);
-      }
-    }
-
-    // eslint-disable-next-line
-  }, [projects]);
+    const proj = projects.find((p) => String(p.id) === projectId);
+    if (proj) openProject(proj);
+  }, [projectId, projects]);
 
   // Auto-open a specific file when arriving via ?project=<id>&file=<id>
   useEffect(() => {
-    const fid = searchParams.get("file");
+    if (!fileId || !files.length) return;
 
-    if (fid && files.length && !activeFileId) {
-      const match = files.find((f) => String(f.id) === fid);
-
-      if (match) {
-        openFile(match);
-      }
-    }
-
-    // eslint-disable-next-line
-  }, [files]);
+    const match = files.find((f) => String(f.id) === fileId);
+    if (match && activeFileId !== match.id) openFile(match);
+  }, [fileId, files, activeFileId]);
 
   const loadTree = (projectId) => {
     api
@@ -474,6 +464,8 @@ export default function CodeViewer() {
 
   const openProject = (p) => {
     setActiveProject(p);
+    setFolders([]);
+    setFiles([]);
     setOpenTabs([]);
     setActiveFileId(null);
     setContent("");
@@ -668,7 +660,7 @@ export default function CodeViewer() {
             <button
               key={p.id}
               onClick={() => openProject(p)}
-              className="glass rounded-2xl p-6 text-left hover:-translate-y-1 transition-transform"
+              className="panel-vivid accent-a glass rounded-2xl p-6 text-left hover:-translate-y-1 transition-transform"
             >
               <FileCode className="text-accent mb-3" size={26} />
 

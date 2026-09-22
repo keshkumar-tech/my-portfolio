@@ -36,8 +36,15 @@ class Project(models.Model):
         ('in_progress', 'In Progress'),
         ('completed', 'Completed'),
     )
+    # A project is either a website/web-app or a mobile app. The public site and
+    # the admin list both filter on this, so the two kinds never get mixed.
+    TYPE_CHOICES = (
+        ('web', 'Web Project'),
+        ('app', 'App Project'),
+    )
     title = models.CharField(max_length=200)
     description = models.TextField()
+    project_type = models.CharField(max_length=10, choices=TYPE_CHOICES, default='web')
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='active')
     tech_stack = models.CharField(max_length=300, blank=True, help_text="Comma separated")
     thumbnail = models.ImageField(upload_to='projects/thumbnails/', blank=True, null=True)
@@ -80,6 +87,47 @@ class ProjectFile(models.Model):
     def __str__(self):
         return f"{self.project.title} / {self.filename}"
 
+
+class FAQ(models.Model):
+    """A frequently-asked question shown as an animated accordion on the home
+    page. Managed from the admin (Frontend Content -> FAQs), so the owner can
+    add, edit, reorder and remove questions without touching code."""
+    question = models.CharField(max_length=300)
+    answer = models.TextField()
+    order = models.PositiveIntegerField(default=0, help_text="Lower numbers appear first")
+    is_active = models.BooleanField(default=True, help_text="Hide without deleting")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['order', 'id']
+        verbose_name = 'FAQ'
+        verbose_name_plural = 'FAQs'
+
+    def __str__(self):
+        return self.question
+class ContactMessage(models.Model):
+    """A message submitted through the public Contact form. Stored so nothing is
+    lost, and mirrored to WhatsApp by the contact view so the owner is notified
+    on their phone immediately."""
+    name = models.CharField(max_length=150)
+    # The visitor's own phone number, so the enquiry can be answered directly on
+    # WhatsApp. Optional and kept free-form because people type it in many
+    # shapes (+91 98..., 098..., 98...).
+    phone = models.CharField(max_length=30, blank=True)
+    # Kept for backwards compatibility with older rows submitted while the form
+    # asked for an email address. No longer collected from the public form.
+    email = models.EmailField(blank=True)
+    message = models.TextField()
+    whatsapp_sent = models.BooleanField(default=False)
+    whatsapp_error = models.CharField(max_length=255, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        contact = self.phone or self.email or 'no contact'
+        return f"{self.name} ({contact})"
 
 class Certificate(models.Model):
     title = models.CharField(max_length=200)

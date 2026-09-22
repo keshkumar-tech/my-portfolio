@@ -178,7 +178,7 @@ export default function AdminCertificates() {
         renderItem={(item) => {
           const uri = mediaUrl(item.image);
           return (
-            <Card padded={false} style={{ overflow: "hidden" }}>
+            <Card variant="vivid" accentIndex={0} padded={false} style={{ overflow: "hidden" }}>
               {uri ? (
                 /* Tapping the preview opens the full-size zoom viewer, which
                    is what the web's certificate card does. */

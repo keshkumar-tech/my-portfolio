@@ -10,30 +10,52 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
+let refreshPromise = null;
+
 api.interceptors.response.use(
   (res) => res,
   async (error) => {
     const original = error.config;
-    if (error.response?.status === 401 && !original._retry) {
+    if (error.response?.status === 401 && original && !original._retry) {
       original._retry = true;
       const refresh = localStorage.getItem('refresh_token');
-      if (refresh) {
-        try {
-          const { data } = await axios.post(`${API_BASE}/auth/refresh/`, { refresh });
-          localStorage.setItem('access_token', data.access);
-          original.headers.Authorization = `Bearer ${data.access}`;
-          return api(original);
-        } catch (e) {
-          localStorage.removeItem('access_token');
-          localStorage.removeItem('refresh_token');
-        }
+      if (!refresh) {
+        localStorage.removeItem('access_token');
+        localStorage.removeItem('refresh_token');
+        return Promise.reject(error);
+      }
+
+      if (!refreshPromise) {
+        refreshPromise = axios
+          .post(`${API_BASE}/auth/refresh/`, { refresh })
+          .then(({ data }) => {
+            localStorage.setItem('access_token', data.access);
+            return data.access;
+          })
+          .catch(() => {
+            localStorage.removeItem('access_token');
+            localStorage.removeItem('refresh_token');
+            throw error;
+          })
+          .finally(() => {
+            refreshPromise = null;
+          });
+      }
+
+      try {
+        const accessToken = await refreshPromise;
+        original.headers = original.headers || {};
+        original.headers.Authorization = `Bearer ${accessToken}`;
+        return api(original);
+      } catch {
+        return Promise.reject(error);
       }
     }
     if (error.response?.status === 403 && ['post', 'put', 'patch', 'delete'].includes(original?.method)) {
       alert("You're in view-only mode and can't make changes here.");
     }
     return Promise.reject(error);
-  }
+  },
 );
 
 export default api;

@@ -120,7 +120,7 @@ export default function ExperienceScreen() {
                 ) : null}
               </View>
 
-              <Card style={{ flex: 1, gap: spacing.xs }}>
+              <Card variant="vivid" accentIndex={index} style={{ flex: 1, gap: spacing.xs }}>
                 <View style={styles.rowBetween}>
                   <Text style={[typography.monoXs, { color: colors.accent }]}>
                     {String(index + 1).padStart(2, "0")}

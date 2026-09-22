@@ -111,7 +111,7 @@ function TreeFolder({ node, depth, onFileClick, onFolderClick, activeFileId, act
   );
 }
 
-function CodeEditor({ value, onChange, ext }) {
+function CodeEditor({ value, onChange, ext, readOnly }) {
   const langMap = { js: 'javascript', jsx: 'jsx', ts: 'typescript', tsx: 'tsx', py: 'python', json: 'json', css: 'css', scss: 'scss', html: 'markup', md: 'markdown', sql: 'sql', php: 'php', java: 'java', c: 'c', cpp: 'cpp', yml: 'yaml', yaml: 'yaml' };
   const lang = Prism.languages[langMap[ext]] || Prism.languages.markup;
   const syncScroll = (e) => {
@@ -125,7 +125,7 @@ function CodeEditor({ value, onChange, ext }) {
         fontFamily: '"JetBrains Mono", monospace', fontSize: 13, lineHeight: 1.5,
         whiteSpace: 'pre', color: '#d4d4d4', pointerEvents: 'none',
       }} dangerouslySetInnerHTML={{ __html: Prism.highlight(value, lang, langMap[ext] || 'markup') + '<br/>' }} />
-      <textarea value={value} onChange={(e) => onChange(e.target.value)} onScroll={syncScroll} spellCheck={false}
+      <textarea value={value} onChange={(e) => { if (!readOnly) onChange(e.target.value); }} onScroll={syncScroll} readOnly={readOnly} spellCheck={false}
         style={{
           margin: 0, padding: 16, position: 'absolute', inset: 0, width: '100%', height: '100%',
           fontFamily: '"JetBrains Mono", monospace', fontSize: 13, lineHeight: 1.5, whiteSpace: 'pre',
@@ -173,8 +173,8 @@ function PDFViewer({ url, isViewer }) {
         <button onClick={() => setPageNumber((p) => Math.min(numPages || 1, p + 1))} disabled={pageNumber >= (numPages || 1)}
           className="disabled:opacity-30 hover:text-accent"><ChevronRight size={16} /></button>
         <span className="text-light/30">|</span>
-        <button onClick={() => setScale((s) => Math.max(0.5, s - 0.2))} className="hover:text-accent"><ZoomOut size={16} /></button>
-        <button onClick={() => setScale((s) => Math.min(3, s + 0.2))} className="hover:text-accent"><ZoomIn size={16} /></button>
+        <button onClick={() => setScale((s) => Math.max(0.5, s - 0.2))} className="icon-action"><ZoomOut size={16} /></button>
+        <button onClick={() => setScale((s) => Math.min(3, s + 0.2))} className="icon-action"><ZoomIn size={16} /></button>
       </div>
       <div className="flex-1 overflow-auto flex justify-center p-6 bg-[#0f0f0f]">
         {error ? (
@@ -466,10 +466,10 @@ export default function Notes() {
                     </button>
                   )}
                   {!isViewer && (
-                    <a href={fileUrl(activeFile.file)} target="_blank" rel="noreferrer" title="Download" className="text-light/50 hover:text-accent"><Download size={16} /></a>
+                    <a href={fileUrl(activeFile.file)} target="_blank" rel="noreferrer" title="Download" className="icon-action text-light/50"><Download size={16} /></a>
                   )}
                   {!isViewer && (
-                    <button onClick={() => deleteNote(activeFile.id)} title="Delete" className="text-light/50 hover:text-red-400"><Trash2 size={16} /></button>
+                    <button onClick={() => deleteNote(activeFile.id)} title="Delete" className="icon-action icon-action-danger text-light/50"><Trash2 size={16} /></button>
                   )}
                 </div>
               </div>
@@ -488,7 +488,7 @@ export default function Notes() {
                 )}
 
                 {isEditableText && !loadingContent && (
-                  <CodeEditor value={editContent} onChange={(v) => { setEditContent(v); setDirty(true); }} ext={activeExt} />
+                  <CodeEditor value={editContent} onChange={(v) => { setEditContent(v); setDirty(true); }} ext={activeExt} readOnly={isViewer} />
                 )}
 
                 {!isImage && !isPdf && !isExcel && !isEditableText && (

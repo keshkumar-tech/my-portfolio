@@ -154,7 +154,7 @@ export default function AdminExperience() {
           )
         }
         renderItem={(item) => (
-          <Card style={{ gap: spacing.sm }}>
+          <Card variant="vivid" accentIndex={0} style={{ gap: spacing.sm }}>
             <View style={styles.rowBetween}>
               <Text style={[typography.h4, { color: colors.text, flex: 1 }]}>
                 {item.role}

@@ -24,7 +24,7 @@ import { AdminDrawerContent, LogoutRequestProvider } from "./_drawerContent";
  * sent to Login just like ProtectedRoute does on the web.
  */
 export default function AdminLayout() {
-  const { colors, typography } = useTheme();
+  const { colors, typography, accentAt } = useTheme();
   const { isAdmin, logout } = useAuth();
   const router = useRouter();
 
@@ -44,6 +44,9 @@ export default function AdminLayout() {
     }
   }, [logout, router]);
 
+  // Menu order drives which accent hue each row takes, so the sidebar reads as
+  // a colourful rainbow rather than one flat colour — mirroring the web's
+  // per-nav `nav-glow accent-*` treatment.
   const screenOptions = useMemo(
     () => ({
       headerStyle: { backgroundColor: colors.card },
@@ -52,12 +55,12 @@ export default function AdminLayout() {
       drawerStyle: { backgroundColor: colors.background, width: 290 },
       drawerActiveTintColor: colors.white,
       drawerInactiveTintColor: colors.muted,
-      drawerActiveBackgroundColor: colors.accent,
+      drawerActiveBackgroundColor: accentAt(0).base,
       drawerLabelStyle: { ...typography.bodySm, marginLeft: -8 },
       drawerItemStyle: { borderRadius: 10, marginHorizontal: 8 },
       sceneStyle: { backgroundColor: colors.background },
     }),
-    [colors, typography],
+    [colors, typography, accentAt],
   );
 
   const icon =
@@ -65,6 +68,9 @@ export default function AdminLayout() {
     ({ color, size }: { color: string; size: number }) => (
       <Ionicons name={name} size={size} color={color} />
     );
+
+  /** Per-screen active colour: each drawer item gets its own accent hue. */
+  const activeBg = (i: number) => accentAt(i).base;
 
   return (
     <RequireAuth>
@@ -79,6 +85,7 @@ export default function AdminLayout() {
               title: "Dashboard",
               drawerLabel: "Dashboard",
               drawerIcon: icon("grid-outline"),
+              drawerActiveBackgroundColor: activeBg(0),
             }}
           />
           <Drawer.Screen
@@ -87,6 +94,7 @@ export default function AdminLayout() {
               title: "All Projects",
               drawerLabel: "All Projects",
               drawerIcon: icon("folder-open-outline"),
+              drawerActiveBackgroundColor: activeBg(1),
             }}
           />
           <Drawer.Screen
@@ -95,6 +103,7 @@ export default function AdminLayout() {
               title: "All Files",
               drawerLabel: "All Files",
               drawerIcon: icon("documents-outline"),
+              drawerActiveBackgroundColor: activeBg(2),
             }}
           />
           <Drawer.Screen
@@ -103,6 +112,7 @@ export default function AdminLayout() {
               title: "Code Viewer",
               drawerLabel: "Code Viewer",
               drawerIcon: icon("code-slash-outline"),
+              drawerActiveBackgroundColor: activeBg(3),
             }}
           />
           <Drawer.Screen
@@ -111,6 +121,7 @@ export default function AdminLayout() {
               title: "Development Notes",
               drawerLabel: "Development Notes",
               drawerIcon: icon("book-outline"),
+              drawerActiveBackgroundColor: activeBg(4),
             }}
           />
           <Drawer.Screen
@@ -119,6 +130,7 @@ export default function AdminLayout() {
               title: "My Documents",
               drawerLabel: "My Documents",
               drawerIcon: icon("lock-closed-outline"),
+              drawerActiveBackgroundColor: activeBg(5),
             }}
           />
           <Drawer.Screen
@@ -127,6 +139,7 @@ export default function AdminLayout() {
               title: "Certificates & Achievements",
               drawerLabel: "Certificates & Achievements",
               drawerIcon: icon("ribbon-outline"),
+              drawerActiveBackgroundColor: activeBg(0),
             }}
           />
           <Drawer.Screen
@@ -135,6 +148,7 @@ export default function AdminLayout() {
               title: "My Resume",
               drawerLabel: "My Resume",
               drawerIcon: icon("document-text-outline"),
+              drawerActiveBackgroundColor: activeBg(1),
             }}
           />
           <Drawer.Screen
@@ -143,6 +157,7 @@ export default function AdminLayout() {
               title: "All Links",
               drawerLabel: "All Links",
               drawerIcon: icon("link-outline"),
+              drawerActiveBackgroundColor: activeBg(2),
             }}
           />
           <Drawer.Screen
@@ -151,6 +166,7 @@ export default function AdminLayout() {
               title: "Skills",
               drawerLabel: "Skills",
               drawerIcon: icon("sparkles-outline"),
+              drawerActiveBackgroundColor: activeBg(3),
             }}
           />
           <Drawer.Screen
@@ -159,6 +175,7 @@ export default function AdminLayout() {
               title: "Experience",
               drawerLabel: "Experience",
               drawerIcon: icon("briefcase-outline"),
+              drawerActiveBackgroundColor: activeBg(4),
             }}
           />
           <Drawer.Screen
@@ -167,6 +184,18 @@ export default function AdminLayout() {
               title: "Frontend Content Update",
               drawerLabel: "Frontend Content Update",
               drawerIcon: icon("create-outline"),
+              drawerActiveBackgroundColor: activeBg(5),
+            }}
+          />
+          {/* FAQs sit right after Frontend Content Update, matching the web
+              sidebar order (they are part of "what the public site shows"). */}
+          <Drawer.Screen
+            name="faqs"
+            options={{
+              title: "FAQs",
+              drawerLabel: "FAQs",
+              drawerIcon: icon("help-circle-outline"),
+              drawerActiveBackgroundColor: activeBg(0),
             }}
           />
           <Drawer.Screen
@@ -175,6 +204,7 @@ export default function AdminLayout() {
               title: "Profile",
               drawerLabel: "Profile",
               drawerIcon: icon("person-outline"),
+              drawerActiveBackgroundColor: activeBg(1),
             }}
           />
 
@@ -185,6 +215,7 @@ export default function AdminLayout() {
               title: "Manage Access",
               drawerLabel: "Manage Access",
               drawerIcon: icon("people-outline"),
+              drawerActiveBackgroundColor: activeBg(1),
               drawerItemStyle: isAdmin
                 ? { borderRadius: 10, marginHorizontal: 8 }
                 : { display: "none" },

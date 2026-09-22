@@ -87,7 +87,8 @@ export default function AboutScreen() {
         ]}
       >
         <Card
-          variant="solid"
+          variant="vivid"
+          accentIndex={0}
           style={{
             alignItems: "center",
             gap: spacing.md,
@@ -153,7 +154,7 @@ export default function AboutScreen() {
       </View>
 
       {profile ? (
-        <Card style={{ gap: spacing.md }}>
+        <Card variant="vivid" accentIndex={1} style={{ gap: spacing.md }}>
           <Text style={[typography.h4, { color: colors.text }]}>
             At a glance
           </Text>

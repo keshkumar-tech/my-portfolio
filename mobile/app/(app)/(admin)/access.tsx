@@ -287,7 +287,7 @@ export default function AdminAccess() {
           visible.map((member) => {
             const isSelf = member.user_id === user?.id;
             return (
-              <Card key={member.id} style={{ gap: spacing.sm }}>
+              <Card variant="vivid" accentIndex={0} key={member.id} style={{ gap: spacing.sm }}>
                 <View style={styles.rowBetween}>
                   <View
                     style={{

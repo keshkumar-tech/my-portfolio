@@ -18,7 +18,7 @@ function SaveButton({ onClick, saved, saving }) {
 
 function Card({ icon: Icon, title, children, onSave, saved, saving, readOnly }) {
   return (
-    <div className="glass rounded-2xl p-6">
+    <div className="panel-vivid accent-a glass rounded-2xl p-6">
       <div className="flex items-center justify-between mb-5">
         <h2 className="font-bold flex items-center gap-2"><Icon size={18} className="text-accent" /> {title}</h2>
         {!readOnly && <SaveButton onClick={onSave} saved={saved} saving={saving} />}
@@ -34,6 +34,8 @@ const labelClass = "text-xs text-muted mb-1.5 block";
 export default function ProfileSettings() {
   const { isViewer } = useAuth();
   const [profile, setProfile] = useState(null);
+  const [profileLoading, setProfileLoading] = useState(true);
+  const [profileError, setProfileError] = useState('');
   const [avatarFile, setAvatarFile] = useState(null);
   const [avatarPreview, setAvatarPreview] = useState(null);
   const [savedCard, setSavedCard] = useState(null);
@@ -41,9 +43,18 @@ export default function ProfileSettings() {
   const [passwords, setPasswords] = useState({ current_password: '', new_password: '', confirm: '' });
   const [pwMsg, setPwMsg] = useState('');
 
-  useEffect(() => { api.get('/profile/').then((r) => setProfile(r.data[0])).catch(() => {}); }, []);
+  useEffect(() => {
+    api.get('/profile/').then((r) => {
+      const data = Array.isArray(r.data) ? r.data[0] : r.data;
+      setProfile(data || null);
+    }).catch((err) => {
+      setProfileError(err.response?.data?.detail || 'Could not load profile');
+    }).finally(() => setProfileLoading(false));
+  }, []);
 
-  if (!profile) return <p className="text-muted font-mono">Loading...</p>;
+  if (profileLoading) return <p className="text-muted font-mono">Loading...</p>;
+  if (profileError) return <p className="text-red-400 font-mono">{profileError}</p>;
+  if (!profile) return <p className="text-muted font-mono">No profile found.</p>;
 
   const flashSaved = (card) => {
     setSavedCard(card);

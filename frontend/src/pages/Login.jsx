@@ -25,8 +25,8 @@ export default function Login() {
   return (
     <div className="min-h-screen flex items-center justify-center px-6">
       <Reveal className="w-full max-w-md">
-        <form onSubmit={submit} className="glass rounded-2xl p-8">
-          <h1 className="text-2xl font-bold mb-1 text-center">Welcome Back</h1>
+        <form onSubmit={submit} className="card-lift accent-a glass rounded-2xl p-8">
+          <h1 className="text-2xl font-bold mb-1 text-center gradient-text-animated">Welcome Back</h1>
           <p className="text-muted text-sm text-center mb-6">Login to access the admin dashboard</p>
 
           {error && <p className="text-red-400 text-sm mb-4 text-center">{error}</p>}
@@ -40,13 +40,9 @@ export default function Login() {
             <Link to="/forgot-password" className="text-accent text-sm hover:underline">Forgot Password?</Link>
           </div>
 
-          <button type="submit" className="w-full rounded-full py-3 bg-gradient-to-r from-primary to-secondary text-white font-bold shadow-lg hover:scale-105 active:scale-95 transition-transform">
+          <button type="submit" className="btn-vivid accent-a w-full rounded-full py-3 bg-gradient-to-r from-primary to-secondary text-white font-bold shadow-lg hover:scale-105 active:scale-95 transition-transform">
             Login
           </button>
-
-          <p className="text-muted text-xs font-mono text-center mt-6">
-            Default admin: admin@example.com / Admin@123
-          </p>
         </form>
       </Reveal>
     </div>

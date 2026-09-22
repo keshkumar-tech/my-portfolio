@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useCallback, useMemo, useState } from "react";
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { documentsApi } from "../../../src/api";
@@ -18,8 +18,10 @@ import {
   Card,
   ConfirmDialog,
   DocumentViewer,
+  ErrorState,
   FilePickerField,
   Input,
+  ListSkeleton,
   PdfCover,
   PillTabs,
   buildFormData,
@@ -72,11 +74,13 @@ export default function AdminDocuments() {
     return [".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".svg", ".avif"].some((ext) => name.endsWith(ext));
   };
 
-  const allDocs = useAsync(
+  const docsState = useAsync(
     useCallback(() => documentsApi.list(), [reloadKey]),
     [reloadKey],
     { fallbackMessage: "We could not load documents." },
-  ).data ?? [];
+  );
+  const allDocs = docsState.data ?? [];
+  const { loading, loaded } = docsState;
 
   const filteredDocs = useMemo(() => {
     const q = docQuery.trim().toLowerCase();
@@ -266,6 +270,26 @@ export default function AdminDocuments() {
     );
   }
 
+  if (docsState.loading && !docsState.loaded) {
+    return (
+      <View style={[styles.center, { backgroundColor: colors.background }]}>
+        <ListSkeleton count={4} height={90} />
+      </View>
+    );
+  }
+
+  if (docsState.error && !allDocs.length) {
+    return (
+      <View style={[styles.center, { backgroundColor: colors.background }]}>
+        <ErrorState
+          message={docsState.error}
+          isNetworkError={docsState.isNetworkError}
+          onRetry={() => setReloadKey((k) => k + 1)}
+        />
+      </View>
+    );
+  }
+
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
       <FlatList
@@ -319,7 +343,7 @@ export default function AdminDocuments() {
         renderItem={({ item }) => {
           const uri = mediaUrl(item.file_url ?? item.file);
           return (
-            <Card padded={false} style={{ overflow: "hidden" }}>
+            <Card variant="vivid" accentIndex={0} padded={false} style={{ overflow: "hidden" }}>
               {item.file_type === "image" && uri ? (
                 <Image
                   source={{ uri }}

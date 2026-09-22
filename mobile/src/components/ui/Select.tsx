@@ -38,15 +38,22 @@ export function Select<T extends string | number | null>({
   required,
   allowClear,
 }: Props<T>) {
-  const { colors, radius, spacing, typography } = useTheme();
+  const { colors, radius, spacing, typography, accentAt } = useTheme();
   const [open, setOpen] = useState(false);
+  // The open select takes an accent hue so its pressed state is obvious.
+  const accent = accentAt(2);
 
   const selected = options.find((o) => o.value === value);
 
   return (
     <View style={{ gap: spacing.xs }}>
       {label ? (
-        <Text style={[typography.label, { color: colors.muted }]}>
+        <Text
+          style={[
+            typography.label,
+            { color: open ? accent.base : colors.muted },
+          ]}
+        >
           {label}
           {required ? <Text style={{ color: colors.danger }}> *</Text> : null}
         </Text>
@@ -60,7 +67,11 @@ export function Select<T extends string | number | null>({
           styles.trigger,
           {
             backgroundColor: colors.inputBg,
-            borderColor: error ? colors.danger : colors.border,
+            borderColor: error
+              ? colors.danger
+              : open
+                ? accent.base
+                : colors.border,
             borderRadius: radius.lg,
             paddingHorizontal: spacing.md,
             opacity: pressed ? 0.85 : 1,

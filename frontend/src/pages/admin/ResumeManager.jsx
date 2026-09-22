@@ -38,13 +38,15 @@ export default function ResumeManager() {
     await api.delete(`/resumes/${id}/`);
     load();
   };
-  const fileUrl = (f) =>
-    f.startsWith("http") ? f : `${API_BASE.replace("/api", "")}${f}`;
+  const fileUrl = (f) => {
+    if (!f) return null;
+    return f.startsWith("http") ? f : `${API_BASE.replace("/api", "")}${f}`;
+  };
 
   return (
     <div>
       <h1 className="text-2xl font-bold mb-6">My Resume</h1>
-      <div className="glass rounded-2xl p-6 flex flex-col md:flex-row gap-3 mb-8">
+      <div className="panel-vivid accent-a glass rounded-2xl p-6 flex flex-col md:flex-row gap-3 mb-8">
         {!isViewer && (
         <>
         <input
@@ -73,19 +75,23 @@ export default function ResumeManager() {
         {resumes.map((r) => (
           <div
             key={r.id}
-            className="glass rounded-xl p-4 flex items-center justify-between"
+            className="panel-vivid accent-b glass rounded-xl p-4 flex items-center justify-between"
           >
             <div className="flex items-center gap-3">
               <FileText className="text-accent" size={20} />
               <div>
-                <a
-                  href={fileUrl(r.file)}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="font-semibold hover:underline"
-                >
-                  {r.title}
-                </a>
+                {r.file ? (
+                  <a
+                    href={fileUrl(r.file)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-semibold hover:underline"
+                  >
+                    {r.title}
+                  </a>
+                ) : (
+                  <span className="font-semibold">{r.title}</span>
+                )}
                 {r.is_primary && (
                   <span className="ml-2 text-xs text-accent font-mono">
                     Primary
@@ -106,7 +112,7 @@ export default function ResumeManager() {
                 )}
                 <button
                   onClick={() => remove(r.id)}
-                  className="text-light/50 hover:text-red-400"
+                  className="icon-action icon-action-danger text-light/50"
                 >
                   <Trash2 size={17} />
                 </button>

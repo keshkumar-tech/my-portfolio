@@ -2,17 +2,33 @@ import { useEffect, useState } from 'react';
 import Reveal from '../components/Reveal';
 import api from '../api/axios';
 import useSiteContent from '../hooks/useSiteContent';
-const SKILLS_DEFAULTS = { heading: 'Technical Skills', subheading: 'Languages, frameworks and tools I work with.' };
+const SKILLS_DEFAULTS = {
+  heading: 'Technical Skills',
+  subheading: 'Languages, frameworks and tools I work with.',
+  intro: 'I pick tools to fit the problem rather than the other way round — but these are the ones I reach for most often. Each card shows how confident I am with it.',
+  closing_heading: 'Beyond the Toolbox',
+  closing_text: 'Comfortable across the whole delivery cycle: Git-based collaboration, REST API design, responsive layouts, debugging production issues, and writing code that the next developer can actually read.',
+};
 
 const categories = {
   language: 'Programming Languages', frontend: 'Frontend', backend: 'Backend',
   database: 'Databases', tool: 'Tools & Platforms', other: 'Other',
 };
 
+/** Six vivid accent classes (defined in index.css) cycled across the grid so
+ *  every card carries its own colour while staying font/size-identical. */
+const ACCENTS = ['accent-a', 'accent-b', 'accent-c', 'accent-d', 'accent-e', 'accent-f'];
+
 export default function Skills() {
   const [skills, setSkills] = useState([]);
   const content = useSiteContent('skills', SKILLS_DEFAULTS);
   useEffect(() => { api.get('/skills/').then((r) => setSkills(r.data)).catch(() => {}); }, []);
+
+  // Average proficiency drives the summary strip — a real number, not decoration.
+  const avg = skills.length
+    ? Math.round(skills.reduce((sum, s) => sum + (s.proficiency || 0), 0) / skills.length)
+    : 0;
+  const categoryCount = new Set(skills.map((s) => s.category)).size;
 
   const grouped = skills.reduce((acc, s) => {
     (acc[s.category] = acc[s.category] || []).push(s);
@@ -23,7 +39,25 @@ export default function Skills() {
     <div className="max-w-7xl mx-auto px-6 pt-32 pb-20">
       <Reveal>
         <h1 className="text-3xl md:text-4xl font-bold mb-2">{content.heading}</h1>
-       <p className="text-muted mb-10">{content.subheading}</p>
+        <span className="headline-bar mb-3" />
+        <p className="text-muted mb-5">{content.subheading}</p>
+        <p className="text-muted max-w-3xl leading-relaxed mb-8">{content.intro}</p>
+
+        {/* Live summary strip so the top of the page carries real information. */}
+        {skills.length > 0 && (
+          <div className="grid grid-cols-3 gap-4 max-w-2xl">
+            {[
+              { label: 'Skills listed', value: skills.length },
+              { label: 'Categories', value: categoryCount },
+              { label: 'Avg. proficiency', value: `${avg}%` },
+            ].map((s, i) => (
+              <div key={s.label} className={`card-lift ${ACCENTS[i % ACCENTS.length]} glass rounded-xl p-4 text-center`}>
+                <p className="text-2xl font-extrabold gradient-text-animated">{s.value}</p>
+                <p className="text-muted text-[11px] font-mono mt-1">{s.label}</p>
+              </div>
+            ))}
+          </div>
+        )}
       </Reveal>
 
       {Object.keys(grouped).length === 0 && (
@@ -33,21 +67,36 @@ export default function Skills() {
       <div className="space-y-12">
         {Object.entries(grouped).map(([cat, items]) => (
           <Reveal key={cat}>
-            <h2 className="text-xl font-bold mb-4 text-accent">{categories[cat] || cat}</h2>
+            <h2 className="text-xl font-bold mb-1 text-accent">{categories[cat] || cat}</h2>
+            <span className="headline-bar mb-4" />
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-              {items.map((s) => (
-                <div key={s.id} className="relative bg-white/5 backdrop-blur-xl border border-white/10 rounded-2xl p-5 hover:-translate-y-2 hover:border-accent transition-all overflow-hidden">
-                  <div className="absolute -top-6 -right-6 w-20 h-20 bg-primary/20 rounded-full blur-2xl" />
-                  <p className="font-semibold relative z-10">{s.name}</p>
-                  <div className="w-full h-1.5 bg-white/10 rounded-full mt-3 overflow-hidden">
-                    <div className="h-full hero-gradient" style={{ width: `${s.proficiency}%` }} />
+              {items.map((s, i) => (
+                <div key={s.id} className={`card-vivid ${ACCENTS[i % ACCENTS.length]} relative bg-white/5 backdrop-blur-xl border rounded-2xl p-5 overflow-hidden`}>
+                  <div className={`icon-vivid ${ACCENTS[i % ACCENTS.length]} w-10 h-10 mb-3 text-sm font-bold`}>
+                    {s.name.slice(0, 1).toUpperCase()}
                   </div>
+                  <p className="font-semibold relative z-10">{s.name}</p>
+                  <div className="relative w-full h-1.5 bg-white/10 rounded-full mt-3 overflow-hidden">
+                    <div className={`bar-vivid bar-shine h-full rounded-full ${ACCENTS[i % ACCENTS.length]}`} style={{ width: `${s.proficiency}%` }} />
+                  </div>
+                  <p className="text-xs font-mono text-muted mt-2 relative z-10">{s.proficiency}%</p>
                 </div>
               ))}
             </div>
           </Reveal>
         ))}
       </div>
+
+      {/* Closing note — the soft skills that do not fit a percentage bar. */}
+      {skills.length > 0 && (
+        <Reveal>
+          <div className="card-vivid accent-a relative overflow-hidden rounded-2xl p-8 mt-14 bg-white/5 backdrop-blur-xl border">
+            <span className="faq-rail bar-vivid accent-b absolute left-0 top-0 bottom-0 w-1" />
+            <h2 className="text-xl font-bold mb-2 relative z-10">{content.closing_heading}</h2>
+            <p className="text-muted leading-relaxed relative z-10">{content.closing_text}</p>
+          </div>
+        </Reveal>
+      )}
     </div>
   );
 }

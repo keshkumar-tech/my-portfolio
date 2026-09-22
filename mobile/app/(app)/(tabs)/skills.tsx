@@ -12,6 +12,8 @@ import { useAsync } from "../../../src/hooks/useAsync";
 import { useSiteContent } from "../../../src/hooks/useSiteContent";
 import { useTheme } from "../../../src/theme";
 import {
+  AccentBar,
+  AccentIcon,
   Card,
   EmptyState,
   ErrorState,
@@ -129,7 +131,9 @@ export default function SkillsScreen() {
               message="Skills added from the admin panel will appear in this list."
             />
           ) : (
-            visible.map((s) => <SkillCard key={s.id} skill={s} />)
+            visible.map((s, i) => (
+              <SkillCard key={s.id} skill={s} accentIndex={i} />
+            ))
           )}
         </View>
       </ScrollView>
@@ -137,39 +141,31 @@ export default function SkillsScreen() {
   );
 }
 
-function SkillCard({ skill }: { skill: Skill }) {
-  const { colors, spacing, typography, radius } = useTheme();
+function SkillCard({ skill, accentIndex }: { skill: Skill; accentIndex: number }) {
+  const { colors, spacing, typography } = useTheme();
   const pct = Math.max(0, Math.min(100, skill.proficiency));
 
   return (
-    <Card style={{ gap: spacing.sm }}>
+    <Card variant="vivid" accentIndex={accentIndex} style={{ gap: spacing.sm }}>
       <View style={styles.rowBetween}>
-        <Text style={[typography.bodyStrong, { color: colors.text, flex: 1 }]}>
+        <AccentIcon
+          letter={skill.name.slice(0, 1)}
+          accentIndex={accentIndex}
+          size={34}
+        />
+        <Text
+          style={[
+            typography.bodyStrong,
+            { color: colors.text, flex: 1, marginLeft: spacing.sm },
+          ]}
+        >
           {skill.name}
         </Text>
-        <Text style={[typography.monoSm, { color: colors.accent }]}>
-          {pct}%
-        </Text>
+        <Text style={[typography.monoSm, { color: colors.text }]}>{pct}%</Text>
       </View>
 
-      {/* Proficiency bar */}
-      <View
-        style={[
-          styles.track,
-          { backgroundColor: colors.surface, borderRadius: radius.pill },
-        ]}
-      >
-        <View
-          style={[
-            styles.fill,
-            {
-              width: `${pct}%`,
-              backgroundColor: colors.accent,
-              borderRadius: radius.pill,
-            },
-          ]}
-        />
-      </View>
+      {/* Colourful animated proficiency bar */}
+      <AccentBar value={pct} accentIndex={accentIndex} />
 
       <Text
         style={[
@@ -186,6 +182,4 @@ function SkillCard({ skill }: { skill: Skill }) {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   rowBetween: { flexDirection: "row", alignItems: "center", gap: 8 },
-  track: { height: 6, overflow: "hidden" },
-  fill: { height: "100%" },
 });

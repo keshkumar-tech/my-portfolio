@@ -23,9 +23,52 @@ export const palette = {
   info: "#8B5CF6",
   infoSoft: "rgba(139, 92, 246, 0.15)",
 
+  // Extended vivid palette — mirrors the web's `@theme` additions so an
+  // accent hue means the same colour on both platforms. Used for the colourful
+  // per-card accents, icon tiles and progress bars.
+  violet: "#8B5CF6",
+  fuchsia: "#D946EF",
+  cyan: "#22D3EE",
+  teal: "#2DD4BF",
+  amber: "#FBBF24",
+  orange: "#FB7185",
+  lime: "#A3E635",
+  sky: "#38BDF8",
+
   white: "#FFFFFF",
   black: "#000",
 } as const;
+
+/**
+ * Six rotating accent pairs (base + partner) used to give each card in a list
+ * its own colour. Dark theme uses the lighter siblings so every hue stays
+ * legible against #0F0F1A; light theme uses the saturated originals.
+ */
+export type AccentPair = { base: string; partner: string; tint: string };
+
+export const darkAccents: readonly AccentPair[] = [
+  { base: "#A78BFA", partner: "#F472B6", tint: "rgba(167, 139, 250, 0.14)" },
+  { base: "#67E8F9", partner: "#93C5FD", tint: "rgba(103, 232, 249, 0.14)" },
+  { base: "#F472B6", partner: "#FCD34D", tint: "rgba(244, 114, 182, 0.14)" },
+  { base: "#5EEAD4", partner: "#67E8F9", tint: "rgba(94, 234, 212, 0.14)" },
+  { base: "#FDE047", partner: "#FDA4AF", tint: "rgba(253, 224, 71, 0.14)" },
+  { base: "#BEF264", partner: "#5EEAD4", tint: "rgba(190, 242, 100, 0.14)" },
+] as const;
+
+export const lightAccents: readonly AccentPair[] = [
+  { base: "#8B5CF6", partner: "#EC4899", tint: "rgba(139, 92, 246, 0.10)" },
+  { base: "#0891B2", partner: "#3B82F6", tint: "rgba(8, 145, 178, 0.10)" },
+  { base: "#DB2777", partner: "#D97706", tint: "rgba(219, 39, 119, 0.10)" },
+  { base: "#0D9488", partner: "#0891B2", tint: "rgba(13, 148, 136, 0.10)" },
+  { base: "#D97706", partner: "#E11D48", tint: "rgba(217, 119, 6, 0.10)" },
+  { base: "#65A30D", partner: "#0D9488", tint: "rgba(101, 163, 13, 0.10)" },
+] as const;
+
+/** Picks the accent for index `i`, wrapping around the list. */
+export function accentAt(i: number, isDark: boolean): AccentPair {
+  const list = isDark ? darkAccents : lightAccents;
+  return list[((i % list.length) + list.length) % list.length];
+}
 
 /** Dark theme — the site's default (`.dark` on <html>). */
 export const darkColors = {

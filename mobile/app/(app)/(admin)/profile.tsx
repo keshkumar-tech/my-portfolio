@@ -191,7 +191,7 @@ export default function AdminProfile() {
         />
       ) : null}
 
-      <Card style={{ alignItems: "center", gap: spacing.md }}>
+      <Card variant="vivid" accentIndex={0} style={{ alignItems: "center", gap: spacing.md }}>
         <View
           style={[
             styles.avatarWrap,
@@ -222,7 +222,7 @@ export default function AdminProfile() {
         </Text>
       </Card>
 
-      <Card style={{ gap: spacing.lg }}>
+      <Card variant="vivid" accentIndex={1} style={{ gap: spacing.lg }}>
         <Text style={[typography.h4, { color: colors.text }]}>
           Basic details
         </Text>
@@ -267,7 +267,7 @@ export default function AdminProfile() {
         />
       </Card>
 
-      <Card style={{ gap: spacing.lg }}>
+      <Card variant="vivid" accentIndex={2} style={{ gap: spacing.lg }}>
         <Text style={[typography.h4, { color: colors.text }]}>Links</Text>
         <Input
           label="GitHub URL"
@@ -291,7 +291,7 @@ export default function AdminProfile() {
         />
       </Card>
 
-      <Card style={{ gap: spacing.lg }}>
+      <Card variant="vivid" accentIndex={3} style={{ gap: spacing.lg }}>
         <Text style={[typography.h4, { color: colors.text }]}>
           Home page counters
         </Text>
@@ -322,7 +322,7 @@ export default function AdminProfile() {
       </Card>
 
       {/* Role is only meaningful for the account owner and is an admin lever */}
-      <Card style={{ gap: spacing.md }}>
+      <Card variant="vivid" accentIndex={4} style={{ gap: spacing.md }}>
         <Text style={[typography.h4, { color: colors.text }]}>
           Account role
         </Text>
@@ -342,7 +342,7 @@ export default function AdminProfile() {
       </Card>
 
       {!isViewer ? (
-        <Card style={{ gap: spacing.md }}>
+        <Card variant="vivid" accentIndex={5} style={{ gap: spacing.md }}>
           <Text style={[typography.h4, { color: colors.text }]}>
             Security — Change Password
           </Text>

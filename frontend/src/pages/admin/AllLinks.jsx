@@ -53,6 +53,7 @@ export default function AllLinks() {
   }, []);
 
   const remove = async (id) => {
+    if (!window.confirm("Delete this link? This cannot be undone.")) return;
     await api.delete(`/links/${id}/`);
     load();
   };
@@ -71,7 +72,7 @@ export default function AllLinks() {
         {!isViewer && (
           <button
             onClick={() => setModal({})}
-            className="flex items-center gap-2 rounded-full px-4 py-2 bg-gradient-to-r from-primary to-secondary text-white text-sm font-bold"
+            className="flex items-center gap-2 btn-primary-vivid accent-a rounded-full px-4 py-2 text-white text-sm font-bold"
           >
             <Plus size={16} /> Add Link
           </button>
@@ -84,7 +85,7 @@ export default function AllLinks() {
           return (
             <div
               key={l.id}
-              className="glass rounded-xl p-4 flex items-center justify-between"
+              className="panel-vivid accent-a glass rounded-xl p-4 flex items-center justify-between"
             >
               <div className="flex items-center gap-3 min-w-0">
                 <Icon className="text-accent shrink-0" size={20} />
@@ -104,13 +105,13 @@ export default function AllLinks() {
                 <div className="flex items-center gap-3 shrink-0">
                   <button
                     onClick={() => setModal(l)}
-                    className="text-light/50 hover:text-accent"
+                    className="icon-action text-light/50"
                   >
                     <Pencil size={16} />
                   </button>
                   <button
                     onClick={() => remove(l.id)}
-                    className="text-light/50 hover:text-red-400"
+                    className="icon-action icon-action-danger text-light/50"
                   >
                     <Trash2 size={17} />
                   </button>
@@ -150,8 +151,8 @@ function LinkModal({ link, onClose, onSave }) {
   };
 
   return (
-    <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-6">
-      <div className="glass rounded-2xl p-8 max-w-md w-full relative">
+    <div className="scrim-in fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-6">
+      <div className="modal-vivid panel-vivid accent-b glass rounded-2xl p-8 max-w-md w-full relative">
         <button
           onClick={onClose}
           className="absolute top-4 right-4 text-light/70 hover:text-white"
@@ -207,7 +208,7 @@ function LinkModal({ link, onClose, onSave }) {
 
           <button
             onClick={handleSave}
-            className="w-full rounded-full py-3 bg-gradient-to-r from-primary to-secondary text-white font-bold mt-2"
+            className="btn-primary-vivid accent-a w-full rounded-full py-3 text-white font-bold mt-2"
           >
             Save Link
           </button>

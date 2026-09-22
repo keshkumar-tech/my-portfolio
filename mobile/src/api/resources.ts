@@ -2,7 +2,9 @@ import { CHAT_TIMEOUT_MS, http } from "./client";
 import type {
   ActivityEntry,
   Certificate,
+  ContactResult,
   DashboardStats,
+  Faq,
   Experience,
   Note,
   NoteFolder,
@@ -91,6 +93,29 @@ export const certificatesApi = {
   update: (id: number, body: FormData) =>
     http.patch<Certificate>(`/certificates/${id}/`, body),
   remove: (id: number) => http.delete<void>(`/certificates/${id}/`),
+};
+
+/* ---------------- FAQs ---------------- */
+
+/** Hugs the same contract as the web: `all=1` returns hidden ones too (admin). */
+export const faqsApi = {
+  list: (all = false) =>
+    http.get<Faq[]>(all ? "/faqs/?all=1" : "/faqs/"),
+  create: (body: Partial<Faq>) => http.post<Faq>("/faqs/", body),
+  update: (id: number, body: Partial<Faq>) =>
+    http.patch<Faq>(`/faqs/${id}/`, body),
+  remove: (id: number) => http.delete<void>(`/faqs/${id}/`),
+};
+
+/* ---------------- Contact ---------------- */
+
+export const contactApi = {
+  /**
+   * Stores the message and mirrors it to the owner's WhatsApp. The visitor's
+   * phone number (not an email) is what the owner replies to.
+   */
+  send: (body: { name: string; phone: string; message: string }) =>
+    http.post<ContactResult>("/contact/", body),
 };
 
 /* ---------------- Resumes ---------------- */

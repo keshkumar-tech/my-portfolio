@@ -156,9 +156,11 @@ function AdminDocuments() {
   // inline Content-Disposition and a frame-ancestors CSP, which is what lets
   // the browser's PDF viewer render them. Falls back to rewriting the plain
   // media URL if an older API response has no `preview_url`.
-  const previewUrl = (d) =>
-    d.preview_url ||
-    (d.file_url || fileUrl(d))?.replace("/media/", "/media/preview/");
+  const previewUrl = (d) => {
+    if (d.preview_url) return d.preview_url;
+    const url = d.file_url || (d.file ? fileUrl(d) : null);
+    return url?.replace("/media/", "/media/preview/");
+  };
 
   const isImage = (d) => {
     if (d.file_type) return d.file_type === "image";
@@ -202,19 +204,19 @@ function AdminDocuments() {
       </p>
 
       {/* ---------- Upload panel ---------- */}
-      <div className="glass rounded-2xl p-5 mb-8">
+      <div className="panel-vivid accent-a glass rounded-2xl p-5 mb-8">
         <div className="grid sm:grid-cols-2 gap-3 mb-3">
           <input
             placeholder="Document name (e.g. 10th Marksheet)"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            className="surface rounded-lg px-4 py-2.5 outline-none focus:border-accent"
+            className="input-vivid surface rounded-lg px-4 py-2.5 outline-none"
           />
           <input
             placeholder="Note (optional) — e.g. Issued 2015, UP Board"
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            className="surface rounded-lg px-4 py-2.5 outline-none focus:border-accent"
+            className="input-vivid surface rounded-lg px-4 py-2.5 outline-none"
           />
         </div>
 
@@ -320,14 +322,14 @@ function AdminDocuments() {
           <Loader2 size={15} className="animate-spin" /> Loading documents…
         </p>
       ) : docs.length === 0 ? (
-        <div className="glass rounded-2xl p-10 text-center">
+        <div className="panel-vivid accent-b glass rounded-2xl p-10 text-center">
           <FileText size={30} className="mx-auto mb-3 text-accent/70" />
           <p className="text-muted font-mono text-sm">
             No documents uploaded yet.
           </p>
         </div>
       ) : filtered.length === 0 ? (
-        <div className="glass rounded-2xl p-10 text-center">
+        <div className="panel-vivid accent-c glass rounded-2xl p-10 text-center">
           <Search size={28} className="mx-auto mb-3 text-accent/70" />
           <p className="text-muted font-mono text-sm">
             No documents match “{query}”.

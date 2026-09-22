@@ -8,6 +8,7 @@ router.register('projects', views.ProjectViewSet)
 router.register('project-folders', views.ProjectFolderViewSet)
 router.register('project-files', views.ProjectFileViewSet)
 router.register('certificates', views.CertificateViewSet)
+router.register('faqs', views.FAQViewSet, basename='faqs')
 router.register('resumes', views.ResumeViewSet)
 router.register('documents', views.PersonalDocumentViewSet, basename='documents')
 router.register('note-folders', views.NoteFolderViewSet)
@@ -29,5 +30,6 @@ urlpatterns = [
     path('team/', views.team_view),
     path('team/<int:user_id>/', views.team_delete_view),
     path('chat/', views.chat_view),
+    path('contact/', views.contact_view),
     path('', include(router.urls)),
 ]

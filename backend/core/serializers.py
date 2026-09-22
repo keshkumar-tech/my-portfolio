@@ -4,7 +4,7 @@ from django.contrib.auth.models import User
 from .models import (
     Profile, Project, ProjectFolder, ProjectFile, Certificate, Resume,
     NoteFolder, Note, SocialLink, Experience, Skill, SiteContent,
-    PersonalDocument
+    PersonalDocument, FAQ, ContactMessage
 )
 
 
@@ -44,6 +44,18 @@ class ProjectDetailSerializer(serializers.ModelSerializer):
         model = Project
         fields = '__all__'
 
+
+class FAQSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = FAQ
+        fields = '__all__'
+
+class ContactMessageSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ContactMessage
+        fields = ['id', 'name', 'phone', 'email', 'message',
+                  'whatsapp_sent', 'whatsapp_error', 'created_at']
+        read_only_fields = ['whatsapp_sent', 'whatsapp_error', 'created_at']
 
 class CertificateSerializer(serializers.ModelSerializer):
     class Meta:

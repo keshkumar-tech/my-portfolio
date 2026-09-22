@@ -107,8 +107,6 @@ export default function AdminLinks() {
     if (result !== null) setPendingDelete(null);
   };
 
-  const platformKey = PLATFORM_OPTIONS.find((p) => p.label.toLowerCase() === form.platform.toLowerCase())?.key || 
-    PLATFORM_OPTIONS.find((p) => p.key === form.icon)?.key || "custom";
 
   const handlePlatformChange = (key: string) => {
     const opt = PLATFORM_OPTIONS.find((p) => p.key === key);
@@ -154,7 +152,7 @@ export default function AdminLinks() {
         renderItem={(item) => {
           const platform = PLATFORM_OPTIONS.find((p) => p.key === item.icon);
           return (
-            <Card style={{ gap: spacing.sm }}>
+            <Card variant="vivid" accentIndex={0} style={{ gap: spacing.sm }}>
               <View style={styles.rowBetween}>
                 <View
                   style={{

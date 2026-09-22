@@ -33,10 +33,14 @@ export interface Profile {
 
 export type ProjectStatus = "active" | "in_progress" | "completed";
 
+/** Websites/web-apps vs mobile apps — drives the Web / App tabs everywhere. */
+export type ProjectType = "web" | "app";
+
 export interface Project {
   id: number;
   title: string;
   description: string;
+  project_type: ProjectType;
   status: ProjectStatus;
   tech_stack: string;
   thumbnail: string | null;
@@ -81,6 +85,23 @@ export interface Certificate {
   date: string;
   image: string;
   order: number;
+}
+
+/** A question in the home page accordion. Managed from the admin. */
+export interface Faq {
+  id: number;
+  question: string;
+  answer: string;
+  order: number;
+  is_active: boolean;
+  created_at?: string;
+}
+
+/** Result of submitting the public contact form. */
+export interface ContactResult {
+  detail: string;
+  whatsapp_sent: boolean;
+  whatsapp_link: string;
 }
 
 export interface Resume {
@@ -193,6 +214,8 @@ export interface ActivityEntry {
 
 export interface DashboardStats {
   total_projects: number;
+  total_web_projects?: number;
+  total_app_projects?: number;
   active_projects: number;
   in_progress_projects: number;
   completed_projects: number;

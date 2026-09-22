@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+﻿import { useEffect, useState } from 'react';
 import api, { API_BASE } from '../../api/axios';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, BarChart, Bar, XAxis, YAxis, CartesianGrid } from 'recharts';
 import { Link, useNavigate } from 'react-router-dom';
@@ -8,12 +8,16 @@ import {
   Activity, TrendingUp, Layers, AlertTriangle, ImageOff, FileArchive,
   RefreshCw, Plus, Code2, PencilRuler, ArrowRight, Database,
   ChevronDown, ChevronRight, Folder, UserCircle, FolderLock,
-  PlusCircle, MinusCircle, PencilLine,
+  PlusCircle, MinusCircle, PencilLine, Globe, Smartphone,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import ThemeToggle from '../../components/ThemeToggle';
 
 const COLORS = ['#6D28D9', '#EC4899', '#8B5CF6', '#22D3EE', '#F59E0B', '#10B981'];
+
+/** Accent classes (index.css) cycled across stat cards, panels and rows. */
+const ACCENTS = ['accent-a', 'accent-b', 'accent-c', 'accent-d', 'accent-e', 'accent-f'];
+const accentAt = (i) => ACCENTS[i % ACCENTS.length];
 
 const ACTIVITY_STYLES = {
   project: { icon: FolderKanban, color: 'text-violet-400', bg: 'bg-violet-500/15' },
@@ -82,6 +86,8 @@ export default function Dashboard() {
 
   const primaryCards = [
     { label: 'Total Projects', value: stats.total_projects, icon: FolderKanban, to: '/admin/projects', tint: 'from-violet-500/20 to-transparent' },
+    { label: 'Web Projects', value: stats.total_web_projects ?? 0, icon: Globe, to: '/admin/projects/web', tint: 'from-sky-500/20 to-transparent' },
+    { label: 'App Projects', value: stats.total_app_projects ?? 0, icon: Smartphone, to: '/admin/projects/app', tint: 'from-teal-500/20 to-transparent' },
     { label: 'Code Files', value: stats.total_files, icon: Files, to: '/admin/files', tint: 'from-cyan-500/20 to-transparent' },
     { label: 'Active', value: stats.active_projects, icon: CheckCircle2, to: '/admin/projects/active', tint: 'from-emerald-500/20 to-transparent' },
     { label: 'In-Progress', value: stats.in_progress_projects, icon: Clock, to: '/admin/projects/in-progress', tint: 'from-amber-500/20 to-transparent' },
@@ -121,7 +127,7 @@ export default function Dashboard() {
         <div>
           <h1 className="text-2xl md:text-3xl font-bold">Dashboard Overview</h1>
           <p className="text-muted text-sm mt-1">
-            Welcome back{user?.full_name ? `, ${user.full_name}` : ''} — here's your portfolio at a glance.
+            Welcome back{user?.full_name ? `, ${user.full_name}` : ''} â€” here's your portfolio at a glance.
           </p>
         </div>
         <div className="flex items-center gap-3">
@@ -130,7 +136,7 @@ export default function Dashboard() {
             onClick={() => navigate('/admin/profile')}
             title="Open profile"
             aria-label="Open profile"
-            className="group relative w-10 h-10 rounded-full overflow-hidden border-2 border-white/15 hover:border-accent transition-colors shrink-0"
+            className="avatar-ring group relative w-10 h-10 rounded-full overflow-hidden border-2 border-white/15 hover:border-accent transition-colors shrink-0"
           >
             {avatarUrl ? (
               <img
@@ -150,21 +156,23 @@ export default function Dashboard() {
           </span>
           <ThemeToggle />
           <button onClick={load} disabled={refreshing}
-            className="flex items-center gap-2 rounded-full px-4 py-2 glass text-sm font-semibold hover:text-accent disabled:opacity-50">
+            className="btn-ghost-vivid accent-b flex items-center gap-2 rounded-full px-4 py-2 glass text-sm font-semibold disabled:opacity-50">
             <RefreshCw size={15} className={refreshing ? 'animate-spin' : ''} /> Refresh
           </button>
         </div>
       </div>
 
-      {/* Primary stat cards */}
+      {/* Primary stat cards â€” each carries its own accent hue and glow. */}
       <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-        {primaryCards.map((c) => (
+        {primaryCards.map((c, i) => (
           <Link key={c.label} to={c.to}
-            className="relative glass rounded-2xl p-5 overflow-hidden group hover:-translate-y-1 transition-transform">
+            className={`stat-vivid ${accentAt(i)} glass rounded-2xl p-5 overflow-hidden`}>
             <div className={`absolute inset-0 bg-gradient-to-br ${c.tint} opacity-0 group-hover:opacity-100 transition-opacity`} />
             <div className="relative">
-              <c.icon className="mb-3 text-accent" size={22} />
-              <p className="text-3xl font-extrabold gradient-text">{c.value}</p>
+              <span className={`icon-vivid ${accentAt(i)} w-10 h-10 mb-3`}>
+                <c.icon size={20} />
+              </span>
+              <p className="stat-number text-3xl font-extrabold">{c.value}</p>
               <p className="text-muted text-xs font-mono mt-1">{c.label}</p>
             </div>
           </Link>
@@ -173,11 +181,13 @@ export default function Dashboard() {
 
       {/* Secondary stat cards */}
       <div className="grid grid-cols-3 md:grid-cols-6 gap-3">
-        {secondaryCards.map((c) => (
+        {secondaryCards.map((c, i) => (
           <Link key={c.label} to={c.to}
-            className="glass rounded-xl p-4 flex-col items-center text-center hover:text-accent transition-colors">
-            <c.icon size={18} className="mb-2 text-accent/80" />
-            <p className="text-xl font-bold">{c.value}</p>
+            className={`stat-vivid ${accentAt(i + 2)} glass rounded-xl p-4 flex-col items-center text-center`}>
+            <span className={`icon-vivid ${accentAt(i + 2)} w-8 h-8 mb-2`}>
+              <c.icon size={16} />
+            </span>
+            <p className="stat-number text-xl font-bold">{c.value}</p>
             <p className="text-muted text-[11px] font-mono mt-0.5">{c.label}</p>
           </Link>
         ))}
@@ -185,24 +195,24 @@ export default function Dashboard() {
 
       {/* Quick links + completion */}
       <div className="grid lg:grid-cols-3 gap-6">
-        <div className="glass rounded-2xl p-6 lg:col-span-2">
+        <div className="panel-vivid accent-a glass rounded-2xl p-6 lg:col-span-2">
           <h3 className="font-semibold mb-4 flex items-center gap-2">
-            <TrendingUp size={17} className="text-accent" /> Quick Actions
+            <span className="icon-vivid accent-a w-7 h-7"><TrendingUp size={15} /></span> Quick Actions
           </h3>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            {quickLinks.map((q) => (
+            {quickLinks.map((q, i) => (
               <Link key={q.label} to={q.to}
-                className="flex flex-col items-center gap-2 rounded-xl p-3 bg-white/5 hover:bg-white/10 hover:-translate-y-0.5 transition-all text-center">
-                <q.icon size={18} className="text-accent" />
+                className={`chip-hover ${accentAt(i)} flex-col items-center gap-2 rounded-xl p-3 bg-white/5 text-center`}>
+                <span className={`icon-vivid ${accentAt(i)} w-8 h-8`}><q.icon size={16} /></span>
                 <span className="text-xs font-medium">{q.label}</span>
               </Link>
             ))}
           </div>
         </div>
 
-        <div className="glass rounded-2xl p-6 flex-col justify-between">
+        <div className="panel-vivid accent-b glass rounded-2xl p-6 flex-col justify-between">
           <h3 className="font-semibold mb-4 flex items-center gap-2">
-            <Database size={17} className="text-accent" /> Completion Rate
+            <span className="icon-vivid accent-a w-7 h-7"><Database size={15} /></span> Completion Rate
           </h3>
           <div className="flex items-center justify-center">
             <div className="relative w-40 h-40">
@@ -215,9 +225,13 @@ export default function Dashboard() {
                   </Pie>
                 </PieChart>
               </ResponsiveContainer>
-              <div className="absolute inset-0 flex-col items-center justify-center">
-                <span className="text-3xl font-extrabold gradient-text">{stats.completion_rate}%</span>
-                <span className="text-[11px] text-muted font-mono">completed</span>
+              {/* `flex` was missing alongside `flex-col`, so the centering never
+                  applied and the label spilled outside the ring. */}
+              <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                <span className="stat-number text-3xl font-extrabold leading-none">
+                  {stats.completion_rate}%
+                </span>
+                <span className="text-[11px] text-muted font-mono mt-1">completed</span>
               </div>
             </div>
           </div>
@@ -229,9 +243,9 @@ export default function Dashboard() {
 
       {/* Charts row */}
       <div className="grid md:grid-cols-2 gap-6">
-        <div className="glass rounded-2xl p-6">
+        <div className="panel-vivid accent-c glass rounded-2xl p-6">
           <h3 className="font-semibold mb-4 flex items-center gap-2">
-            <FolderKanban size={17} className="text-accent" /> Projects by Status
+            <span className="icon-vivid accent-b w-7 h-7"><FolderKanban size={15} /></span> Projects by Status
           </h3>
           <ResponsiveContainer width="100%" height={260}>
             <PieChart>
@@ -243,9 +257,9 @@ export default function Dashboard() {
           </ResponsiveContainer>
         </div>
 
-        <div className="glass rounded-2xl p-6">
+        <div className="panel-vivid accent-d glass rounded-2xl p-6">
           <h3 className="font-semibold mb-4 flex items-center gap-2">
-            <Layers size={17} className="text-accent" /> Status Breakdown
+            <span className="icon-vivid accent-c w-7 h-7"><Layers size={15} /></span> Status Breakdown
           </h3>
           <ResponsiveContainer width="100%" height={260}>
             <BarChart data={stats.by_status}>
@@ -261,9 +275,9 @@ export default function Dashboard() {
 
       {/* Top tech + skills + attention */}
       <div className="grid lg:grid-cols-3 gap-6">
-        <div className="glass rounded-2xl p-6">
+        <div className="panel-vivid accent-e glass rounded-2xl p-6">
           <h3 className="font-semibold mb-4 flex items-center gap-2">
-            <Layers size={17} className="text-accent" /> Top Technologies
+            <span className="icon-vivid accent-d w-7 h-7"><Layers size={15} /></span> Top Technologies
           </h3>
           {stats.tech_stack.length === 0 ? (
             <p className="text-muted font-mono text-sm">No tech stack data yet.</p>
@@ -278,8 +292,8 @@ export default function Dashboard() {
                       <span className="text-muted font-mono">{t.count}</span>
                     </div>
                     <div className="h-2 rounded-full bg-white/10 overflow-hidden">
-                      <div className="h-full rounded-full"
-                        style={{ width: `${(t.count / max) * 100}%`, background: COLORS[i % COLORS.length] }} />
+                      <div className={`hbar-vivid ${accentAt(i)} h-full rounded-full`}
+                        style={{ width: `${(t.count / max) * 100}%` }} />
                     </div>
                   </div>
                 );
@@ -288,9 +302,9 @@ export default function Dashboard() {
           )}
         </div>
 
-        <div className="glass rounded-2xl p-6">
+        <div className="panel-vivid accent-f glass rounded-2xl p-6">
           <h3 className="font-semibold mb-4 flex items-center gap-2">
-            <Sparkles size={17} className="text-accent" /> Skills by Category
+            <span className="icon-vivid accent-e w-7 h-7"><Sparkles size={15} /></span> Skills by Category
           </h3>
           {stats.skills_by_category.length === 0 ? (
             <p className="text-muted font-mono text-sm">No skills added yet.</p>
@@ -307,9 +321,9 @@ export default function Dashboard() {
           )}
         </div>
 
-        <div className="glass rounded-2xl p-6">
+        <div className="panel-vivid accent-a glass rounded-2xl p-6">
           <h3 className="font-semibold mb-4 flex items-center gap-2">
-            <AlertTriangle size={17} className="text-amber-400" /> Needs Attention
+            <span className="icon-vivid accent-f w-7 h-7"><AlertTriangle size={15} /></span> Needs Attention
           </h3>
           {attention.length === 0 ? (
             <div className="flex items-center gap-2 text-emerald-400 text-sm font-mono">
@@ -319,7 +333,7 @@ export default function Dashboard() {
             <div className="space-y-3">
               {attention.map((a) => (
                 <Link key={a.label} to={a.to}
-                  className="flex items-center gap-3 rounded-xl p-3 bg-amber-500/10 hover:bg-amber-500/20 transition-colors">
+                  className="row-vivid accent-e flex items-center gap-3 rounded-xl p-3 bg-amber-500/10">
                   <a.icon size={18} className="text-amber-400 shrink-0" />
                   <span className="text-sm flex-1">{a.label}</span>
                   <ArrowRight size={14} className="text-amber-400" />
@@ -350,23 +364,23 @@ export default function Dashboard() {
 
       {/* Bottom row: Top projects + Activity feed */}
       <div className="grid lg:grid-cols-2 gap-6">
-        <div className="glass rounded-2xl p-6">
+        <div className="panel-vivid accent-b glass rounded-2xl p-6">
           <h3 className="font-semibold mb-4 flex items-center gap-2">
-            <FolderKanban size={17} className="text-accent" /> Top Projects by Files
+            <span className="icon-vivid accent-a w-7 h-7"><FolderKanban size={15} /></span> Top Projects by Files
           </h3>
           {stats.top_projects.length === 0 ? (
             <p className="text-muted font-mono text-sm">No projects yet.</p>
           ) : (
             <div className="space-y-2">
-              {stats.top_projects.map((p) => (
+              {stats.top_projects.map((p, i) => (
                 <button key={p.id} onClick={() => navigate(`/admin/code-viewer?project=${p.id}`)}
-                  className="w-full flex items-center gap-3 rounded-xl p-3 bg-white/5 hover:bg-white/10 transition-colors text-left">
-                  <div className="w-9 h-9 rounded-lg bg-accent/15 flex items-center justify-center shrink-0">
-                    <FolderKanban size={16} className="text-accent" />
-                  </div>
+                  className={`row-vivid ${accentAt(i)} w-full flex items-center gap-3 rounded-xl p-3 bg-white/5 text-left`}>
+                  <span className={`icon-vivid ${accentAt(i)} w-9 h-9 shrink-0`}>
+                    <FolderKanban size={16} />
+                  </span>
                   <div className="min-w-0 flex-1">
                     <p className="font-semibold text-sm truncate">{p.title}</p>
-                    <p className="text-muted text-[11px] font-mono">{p.status} · {p.has_zip ? 'ZIP ✓' : 'no ZIP'}</p>
+                    <p className="text-muted text-[11px] font-mono">{p.status} Â· {p.has_zip ? 'ZIP âœ“' : 'no ZIP'}</p>
                   </div>
                   <span className="text-xs font-mono text-accent shrink-0">{p.files} files</span>
                 </button>
@@ -375,9 +389,9 @@ export default function Dashboard() {
           )}
         </div>
 
-        <div className="glass rounded-2xl p-6">
+        <div className="panel-vivid accent-c glass rounded-2xl p-6">
           <h3 className="font-semibold mb-4 flex items-center gap-2">
-            <Activity size={17} className="text-accent" /> Recent Activity
+            <span className="icon-vivid accent-b w-7 h-7"><Activity size={15} /></span> Recent Activity
           </h3>
           {stats.recent_activity.length === 0 ? (
             <p className="text-muted font-mono text-sm">No activity yet.</p>
@@ -393,7 +407,7 @@ export default function Dashboard() {
                 return (
                   <div key={i} className="border-b border-white/5 last:border-0">
                     <button type="button" onClick={() => toggleActivity(i)}
-                      className="w-full flex items-start gap-3 py-2.5 text-left rounded-lg px-1 hover:bg-white/5 transition-colors">
+                      className={`row-vivid ${accentAt(i)} w-full flex items-start gap-3 py-2.5 text-left rounded-lg px-1`}>
                       <div className={`w-8 h-8 rounded-lg ${s.bg} flex items-center justify-center shrink-0`}>
                         <Icon size={15} className={s.color} />
                       </div>
@@ -418,8 +432,8 @@ export default function Dashboard() {
                           <span className={`inline-flex items-center gap-1 ${meta.color}`}>
                             <ActionIcon size={12} /> {meta.label}
                           </span>
-                          <span>· {a.type}</span>
-                          {a.actor && <span>· by {a.actor}</span>}
+                          <span>Â· {a.type}</span>
+                          {a.actor && <span>Â· by {a.actor}</span>}
                         </div>
 
                         {changes.length > 0 ? (
@@ -427,13 +441,13 @@ export default function Dashboard() {
                             {changes.map((c, ci) => (
                               <div key={ci} className="flex flex-wrap items-center gap-1.5 text-[11px] font-mono">
                                 <span className="text-light/70 font-semibold">{c.field}:</span>
-                                {c.old != null && c.old !== '—' && (
+                                {c.old != null && c.old !== 'â€”' && (
                                   <span className="text-red-300/80 line-through">{c.old}</span>
                                 )}
-                                {c.old != null && c.old !== '—' && c.new != null && c.new !== '—' && (
+                                {c.old != null && c.old !== 'â€”' && c.new != null && c.new !== 'â€”' && (
                                   <ArrowRight size={11} className="text-muted" />
                                 )}
-                                {c.new != null && c.new !== '—' && (
+                                {c.new != null && c.new !== 'â€”' && (
                                   <span className="text-emerald-300">{c.new}</span>
                                 )}
                               </div>

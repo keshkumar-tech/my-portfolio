@@ -15,7 +15,7 @@ import { useDebouncedValue } from '../../../src/hooks/useCommon';
 import { useAuth } from '../../../src/context/AuthProvider';
 import { useToast } from '../../../src/context/ToastProvider';
 import { downloadFile } from '../../../src/utils/download';
-import { Badge, Card, EmptyState, ErrorState, ListSkeleton, Pagination,
+import { Badge, Button, Card, EmptyState, ErrorState, ListSkeleton, Pagination,
   SearchBar, SectionTitle, usePagination } from '../../../src/components/ui';
 import { useTheme } from '../../../src/theme';
 import type { Project, ProjectFile, ProjectFolder } from '../../../src/types';
@@ -492,7 +492,7 @@ export default function AdminCodeViewer() {
         renderItem={({ item }) =>
           item.kind === 'folder' ? (
             <Pressable onPress={() => browseFolder([...trail, item.folder])}>
-              <Card style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+              <Card variant="vivid" accentIndex={0} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
                 <View
                   style={[
                     styles.iconWrap,
@@ -513,7 +513,7 @@ export default function AdminCodeViewer() {
               accessibilityRole="button"
               accessibilityLabel={`Open ${item.file.filename}`}
             >
-              <Card style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+              <Card variant="vivid" accentIndex={1} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
                 <View
                   style={[
                     styles.iconWrap,
@@ -941,7 +941,7 @@ function ProjectsGrid({
           accessibilityLabel={`Open ${item.title} in the code viewer`}
           style={({ pressed }) => [{ opacity: pressed ? 0.75 : 1 }]}
         >
-          <Card style={{ gap: spacing.sm }}>
+          <Card variant="vivid" accentIndex={2} style={{ gap: spacing.sm }}>
             <View style={styles.rowBetween}>
               <View
                 style={[

@@ -43,9 +43,14 @@ import {
   usePagination,
 } from "../../../src/components/ui";
 import type { PickedFile } from "../../../src/components/ui";
-import type { Project, ProjectStatus } from "../../../src/types";
+import type { Project, ProjectStatus, ProjectType } from "../../../src/types";
 
 type Tab = "all" | ProjectStatus;
+
+/** Web / App split — an independent row of tabs above the status tabs. */
+type TypeTab = "all" | ProjectType;
+
+const typeLabel = (t: ProjectType) => (t === "app" ? "App" : "Web");
 
 /** Matches the web's project grid density (md:grid-cols-3). */
 const PAGE_SIZE = 6;
@@ -53,6 +58,7 @@ const PAGE_SIZE = 6;
 interface FormState {
   title: string;
   description: string;
+  project_type: ProjectType;
   status: ProjectStatus;
   tech_stack: string;
   live_url: string;
@@ -63,6 +69,7 @@ interface FormState {
 const EMPTY_FORM: FormState = {
   title: "",
   description: "",
+  project_type: "web",
   status: "active",
   tech_stack: "",
   live_url: "",
@@ -86,20 +93,29 @@ export default function AdminProjects() {
   // Deep-link support so the Dashboard's "Active / In-Progress / Completed"
   // counters land on the matching tab, exactly like the web's four routes
   // (/admin/projects/active, /admin/projects/in-progress, ...).
-  const params = useLocalSearchParams<{ status?: string }>();
+  const params = useLocalSearchParams<{ status?: string; type?: string }>();
   const paramTab: Tab =
     params.status === "active" ||
     params.status === "in_progress" ||
     params.status === "completed"
       ? (params.status as ProjectStatus)
       : "all";
+  const paramTypeTab: TypeTab =
+    params.type === "web" || params.type === "app"
+      ? (params.type as ProjectType)
+      : "all";
 
-  // Re-sync whenever a new ?status= arrives (e.g. tapping another card).
+  // Re-sync whenever a new ?status= / ?type= arrives (e.g. tapping a card).
   React.useEffect(() => {
     setTab(paramTab);
   }, [paramTab]);
 
+  React.useEffect(() => {
+    setTypeTab(paramTypeTab);
+  }, [paramTypeTab]);
+
   const [tab, setTab] = useState<Tab>(paramTab);
+  const [typeTab, setTypeTab] = useState<TypeTab>(paramTypeTab);
   const [query, setQuery] = useState("");
   const debounced = useDebouncedValue(query);
 
@@ -127,6 +143,8 @@ export default function AdminProjects() {
 
   const projects = useMemo(() => data ?? [], [data]);
 
+  const typeOf = (p: Project): ProjectType => p.project_type ?? "web";
+
   const counts = useMemo(
     () => ({
       all: projects.length,
@@ -137,9 +155,19 @@ export default function AdminProjects() {
     [projects],
   );
 
+  const typeCounts = useMemo(
+    () => ({
+      all: projects.length,
+      web: projects.filter((p) => typeOf(p) === "web").length,
+      app: projects.filter((p) => typeOf(p) === "app").length,
+    }),
+    [projects],
+  );
+
   const visible = useMemo(() => {
     const q = debounced.trim().toLowerCase();
     return projects.filter((p) => {
+      if (typeTab !== "all" && typeOf(p) !== typeTab) return false;
       if (tab !== "all" && p.status !== tab) return false;
       if (!q) return true;
       return (
@@ -154,7 +182,7 @@ export default function AdminProjects() {
   const { page, setPage, totalPages, pageItems } = usePagination(
     visible,
     PAGE_SIZE,
-    `${tab}|${debounced}`,
+    `${typeTab}|${tab}|${debounced}`,
   );
 
   /* ---------------- form helpers ---------------- */
@@ -173,6 +201,7 @@ export default function AdminProjects() {
     setForm({
       title: project.title,
       description: project.description,
+      project_type: project.project_type ?? "web",
       status: project.status,
       tech_stack: project.tech_stack || "",
       live_url: project.live_url || "",
@@ -208,6 +237,7 @@ export default function AdminProjects() {
           {
             title: form.title.trim(),
             description: form.description.trim(),
+            project_type: form.project_type,
             status: form.status,
             tech_stack: form.tech_stack.trim(),
             live_url: form.live_url.trim(),
@@ -235,6 +265,7 @@ export default function AdminProjects() {
     const jsonBody = {
       title: form.title.trim(),
       description: form.description.trim(),
+      project_type: form.project_type,
       status: form.status,
       tech_stack: form.tech_stack.trim(),
       live_url: form.live_url.trim(),
@@ -282,7 +313,7 @@ export default function AdminProjects() {
   };
 
   const renderItem = (project: Project) => (
-    <Card padded={false} style={{ overflow: "hidden" }}>
+    <Card variant="vivid" accentIndex={0} padded={false} style={{ overflow: "hidden" }}>
       {mediaUrl(project.thumbnail) ? (
         <Image
           source={{ uri: mediaUrl(project.thumbnail)! }}
@@ -309,6 +340,10 @@ export default function AdminProjects() {
             <Badge
               label={statusLabel(project.status)}
               tone={statusTone(project.status)}
+            />
+            <Badge
+              label={typeLabel(typeOf(project))}
+              tone={typeOf(project) === "app" ? "success" : "brand"}
             />
             {project.zip_file ? (
               <Badge label="ZIP" tone="brand" />
@@ -477,6 +512,17 @@ export default function AdminProjects() {
               placeholder="Search title, description or tech…"
             />
 
+            {/* Web / App split — filters the list below. */}
+            <PillTabs
+              tabs={[
+                { label: "Web", value: "web" as TypeTab, count: typeCounts.web },
+                { label: "App", value: "app" as TypeTab, count: typeCounts.app },
+                { label: "All", value: "all" as TypeTab, count: typeCounts.all },
+              ]}
+              value={typeTab}
+              onChange={setTypeTab}
+            />
+
             <PillTabs
               tabs={[
                 { label: "All", value: "all" as Tab, count: counts.all },
@@ -565,6 +611,40 @@ export default function AdminProjects() {
           error={formErrors.description}
           required
         />
+
+        <View style={{ gap: spacing.xs }}>
+          <Text style={[typography.label, { color: colors.muted }]}>
+            Project type
+          </Text>
+          <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
+            {(["web", "app"] as ProjectType[]).map((t) => {
+              const selected = form.project_type === t;
+              return (
+                <Pressable
+                  key={t}
+                  onPress={() => setForm((f) => ({ ...f, project_type: t }))}
+                  style={{
+                    paddingHorizontal: 14,
+                    paddingVertical: 9,
+                    borderRadius: radius.pill,
+                    backgroundColor: selected ? colors.accent : colors.surface,
+                    borderWidth: StyleSheet.hairlineWidth,
+                    borderColor: selected ? colors.accent : colors.border,
+                  }}
+                >
+                  <Text
+                    style={[
+                      typography.bodySm,
+                      { color: selected ? colors.white : colors.text },
+                    ]}
+                  >
+                    {t === "app" ? "App Project" : "Web Project"}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
 
         <View style={{ gap: spacing.xs }}>
           <Text style={[typography.label, { color: colors.muted }]}>
@@ -675,6 +755,10 @@ export default function AdminProjects() {
             >
               {detail.description}
             </Text>
+            <Meta
+              label="Project type"
+              value={detail.project_type === "app" ? "App Project" : "Web Project"}
+            />
             <Meta label="Tech stack" value={detail.tech_stack || "—"} />
             <Meta label="Live URL" value={detail.live_url || "—"} />
             <Meta label="Repository" value={detail.repo_url || "—"} />

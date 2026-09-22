@@ -18,10 +18,14 @@ export default function AllFiles() {
     api.get('/project-files/').then((r) => setFiles(r.data)).catch(() => {});
   }, []);
 
-  const countFor = (pid) => files.filter((f) => f.project === pid).length;
+  const getProjectId = (file) =>
+    typeof file.project === 'object' ? file.project?.id : file.project;
+
+  const belongsToProject = (file, projectId) => getProjectId(file) === projectId;
+  const countFor = (pid) => files.filter((f) => belongsToProject(f, pid)).length;
 
   if (active) {
-    const projFiles = files.filter((f) => f.project === active.id);
+    const projFiles = files.filter((f) => belongsToProject(f, active.id));
     const totalPages = Math.max(1, Math.ceil(projFiles.length / PAGE_SIZE));
     const items = projFiles.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
     return (
@@ -36,7 +40,7 @@ export default function AllFiles() {
                 navigate(`/admin/code-viewer?project=${active.id}&file=${f.id}`)
               }
               title="Open in Code Viewer"
-              className="glass rounded-xl p-4 flex items-center gap-3 text-left hover:-translate-y-0.5 hover:border-accent/40 transition-transform cursor-pointer"
+              className="panel-vivid accent-a glass rounded-xl p-4 flex items-center gap-3 text-left hover:-translate-y-0.5 hover:border-accent/40 transition-transform cursor-pointer"
             >
               <FileCode className="text-accent" size={20} />
               <span className="font-mono text-sm truncate">{f.filename}</span>
@@ -54,7 +58,7 @@ export default function AllFiles() {
       <h1 className="text-2xl font-bold mb-6">All Files</h1>
       <div className="grid md:grid-cols-3 gap-5">
         {projects.map((p) => (
-          <button key={p.id} onClick={() => setActive(p)} className="glass rounded-2xl p-6 text-left hover:-translate-y-1 transition-transform">
+          <button key={p.id} onClick={() => setActive(p)} className="panel-vivid accent-b glass rounded-2xl p-6 text-left hover:-translate-y-1 transition-transform">
             <Files className="text-accent mb-3" size={26} />
             <p className="font-bold">{p.title}</p>
             <p className="text-muted text-sm font-mono mt-1">{countFor(p.id)} files</p>

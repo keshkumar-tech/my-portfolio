@@ -219,3 +219,27 @@ OPENROUTER_SITE_NAME = os.environ.get('OPENROUTER_SITE_NAME', 'Portfolio AI Assi
 # Until then, emails print to console so you can still test the flow.
 EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
 DEFAULT_FROM_EMAIL = 'portfolio@example.com'
+
+# --------------------------------------------------------------------
+# WhatsApp notifications
+# --------------------------------------------------------------------
+# The Contact form mirrors every submission to this number over WhatsApp.
+# Two delivery paths are supported and tried in order:
+#
+#   1. CallMeBot (https://www.callmebot.com/blog/free-api-whatsapp-messages/)
+#      — a free API that delivers to a personal number. The owner must send
+#      "I allow callmebot to send me messages" to +34 644 51 95 23 once to
+#      receive an apikey, then set WHATSAPP_CALLMEBOT_APIKEY.
+#   2. Twilio WhatsApp (official, needs a paid/sandbox account) — set
+#      TWILIO_ACCOUNT_SID / TWILIO_AUTH_TOKEN / TWILIO_WHATSAPP_FROM.
+#
+# With neither configured the message is still saved in the database (and the
+# visitor gets the "tap to send on WhatsApp" fallback link in the UI), so the
+# feature degrades gracefully instead of failing.
+WHATSAPP_NUMBER = os.environ.get('WHATSAPP_NUMBER', '919569648077')
+
+WHATSAPP_CALLMEBOT_APIKEY = os.environ.get('WHATSAPP_CALLMEBOT_APIKEY', '')
+
+TWILIO_ACCOUNT_SID = os.environ.get('TWILIO_ACCOUNT_SID', '')
+TWILIO_AUTH_TOKEN = os.environ.get('TWILIO_AUTH_TOKEN', '')
+TWILIO_WHATSAPP_FROM = os.environ.get('TWILIO_WHATSAPP_FROM', '')

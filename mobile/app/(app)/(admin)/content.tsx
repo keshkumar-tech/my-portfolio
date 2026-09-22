@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   FlatList,
   Pressable,
@@ -251,7 +251,7 @@ export default function AdminContent() {
         }
       }
       setPageSaved(pageKey);
-      setPageKey((prev) => prev);
+      setPage(pageKey);
       refresh({ silent: true });
       setTimeout(() => setPageSaved(null), 2000);
     } catch {
@@ -340,7 +340,7 @@ export default function AdminContent() {
             />
 
             {page !== "all" && !isViewer && (
-              <Card style={{ gap: spacing.md }}>
+              <Card variant="vivid" accentIndex={0} style={{ gap: spacing.md }}>
                 <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
                   <Text style={[typography.h4, { color: colors.text }]}>
                     {PAGES.find((p) => p.key === page)?.label ?? page} Page Content
@@ -404,7 +404,7 @@ export default function AdminContent() {
           </View>
         }
         renderItem={({ item }) => (
-          <Card style={{ gap: spacing.sm }}>
+          <Card variant="vivid" accentIndex={1} style={{ gap: spacing.sm }}>
             <View style={styles.rowBetween}>
               <View
                 style={{

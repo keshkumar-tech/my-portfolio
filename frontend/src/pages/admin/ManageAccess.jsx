@@ -25,7 +25,7 @@ export default function ManageAccess() {
         <h1 className="text-2xl font-bold">Manage Access</h1>
         {!isViewer && (
           <button onClick={() => { setModal(true); setError(''); }}
-            className="flex items-center gap-2 rounded-full px-4 py-2 bg-linear-to-r from-primary to-secondary text-white text-sm font-bold">
+            className="flex items-center gap-2 btn-primary-vivid accent-a rounded-full px-4 py-2 text-white text-sm font-bold">
             <Plus size={16} /> Add Account
           </button>
         )}
@@ -37,7 +37,7 @@ export default function ManageAccess() {
 
       <div className="space-y-3">
         {team.map((t) => (
-          <div key={t.user_id} className="glass rounded-xl p-4 flex items-center justify-between">
+          <div key={t.user_id} className="panel-vivid accent-a glass rounded-xl p-4 flex items-center justify-between">
             <div className="flex items-center gap-3">
               {t.role === 'admin' ? <Shield size={18} className="text-accent" /> : <Eye size={18} className="text-light/50" />}
               <div>
@@ -50,7 +50,7 @@ export default function ManageAccess() {
                 {t.role}
               </span>
               {!isViewer && t.user_id !== user?.id && (
-                <button onClick={() => remove(t.user_id)} className="text-light/50 hover:text-red-400"><Trash2 size={16} /></button>
+                <button onClick={() => remove(t.user_id)} className="icon-action icon-action-danger text-light/50"><Trash2 size={16} /></button>
               )}
             </div>
           </div>
@@ -80,8 +80,8 @@ function AddAccountModal({ onClose, onCreated, error, setError }) {
   };
 
   return (
-    <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-6">
-      <div className="glass rounded-2xl p-8 max-w-md w-full relative">
+    <div className="scrim-in fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-6">
+      <div className="modal-vivid panel-vivid accent-b glass rounded-2xl p-8 max-w-md w-full relative">
         <button onClick={onClose} className="absolute top-4 right-4"><X /></button>
         <h2 className="text-xl font-bold mb-4">Add Account</h2>
         {error && <p className="text-red-400 text-sm mb-3">{error}</p>}
@@ -99,7 +99,7 @@ function AddAccountModal({ onClose, onCreated, error, setError }) {
             <option value="admin" style={{ backgroundColor: '#161625', color: '#F5F5F7' }}>Admin (full access)</option>
           </select>
           <button onClick={submit} disabled={saving}
-            className="w-full rounded-full py-3 bg-linear-to-r from-primary to-secondary text-white font-bold mt-2 disabled:opacity-50">
+            className="btn-primary-vivid accent-a w-full rounded-full py-3 text-white font-bold mt-2 disabled:opacity-50">
             {saving ? 'Creating...' : 'Create Account'}
           </button>
         </div>

@@ -5,6 +5,7 @@ import Footer from "./components/Footer";
 import ProtectedRoute from "./components/ProtectedRoute";
 import AdminLayout from "./components/AdminLayout";
 import ChatWidget from "./components/ChatWidget";
+import WhatsAppButton from "./components/WhatsAppButton";
 
 import Home from "./pages/Home";
 import About from "./pages/About";
@@ -26,6 +27,7 @@ import ResumeManager from "./pages/admin/ResumeManager";
 import Notes from "./pages/admin/Notes";
 import ProfileSettings from "./pages/admin/ProfileSettings";
 import FrontendContent from "./pages/admin/FrontendContent";
+import FaqAdmin from "./pages/admin/FaqAdmin";
 import SkillsAdmin from "./pages/admin/SkillsAdmin";
 import ExperienceAdmin from "./pages/admin/ExperienceAdmin";
 import ManageAccess from "./pages/admin/ManageAccess";
@@ -52,12 +54,22 @@ function ScrollToTop() {
 export default function App() {
   return (
     <>
+      {/*
+        Decorative, non-interactive colour field behind every page.
+        `pointer-events: none` + negative z-index (set in index.css) mean it
+        never intercepts clicks and never sits above content or text.
+      */}
+      <div className="page-mesh" aria-hidden="true">
+        <span /><span /><span /><span />
+      </div>
       <ScrollToTop />
       {/*
         The AI assistant lives here, outside <Routes>, so it follows the
         visitor onto every screen — the public pages and the admin dashboard.
       */}
       <ChatWidget />
+      {/* Left-edge WhatsApp shortcut — the assistant owns the right corner. */}
+      <WhatsAppButton />
       <Routes>
         {/* Public site */}
         <Route
@@ -134,6 +146,14 @@ export default function App() {
             element={<ProjectsList title="All Projects" />}
           />
           <Route
+            path="projects/web"
+            element={<ProjectsList typeFilter="web" title="Web Projects" />}
+          />
+          <Route
+            path="projects/app"
+            element={<ProjectsList typeFilter="app" title="App Projects" />}
+          />
+          <Route
             path="projects/active"
             element={
               <ProjectsList statusFilter="active" title="Active Projects" />
@@ -167,8 +187,9 @@ export default function App() {
           <Route path="documents" element={<Documents />} />
           <Route path="profile" element={<ProfileSettings />} />
           <Route path="content" element={<FrontendContent />} />
+          <Route path="faqs" element={<FaqAdmin />} />
           <Route path="skills" element={<SkillsAdmin />} />
-          <Route path="access" element={<ManageAccess />} />
+          <Route path="access" element={<ProtectedRoute adminOnly><ManageAccess /></ProtectedRoute>} />
         </Route>
       </Routes>
     </>

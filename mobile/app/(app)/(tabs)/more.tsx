@@ -62,7 +62,7 @@ export default function MoreScreen() {
     >
       {/* Signed-in identity card (or the Sign-in CTA) */}
       {isAuthenticated && user ? (
-        <Card style={{ gap: spacing.md }}>
+        <Card variant="vivid" accentIndex={0} style={{ gap: spacing.md }}>
           <View style={styles.identityRow}>
             <View
               style={[
@@ -124,7 +124,7 @@ export default function MoreScreen() {
           />
         </Card>
       ) : (
-        <Card style={{ gap: spacing.md, alignItems: "center" }}>
+        <Card variant="vivid" accentIndex={1} style={{ gap: spacing.md, alignItems: "center" }}>
           <View
             style={[
               styles.avatar,

@@ -148,7 +148,7 @@ export default function AdminSkills() {
         renderItem={(item) => {
           const pct = Math.max(0, Math.min(100, item.proficiency));
           return (
-            <Card style={{ gap: spacing.sm }}>
+            <Card variant="vivid" accentIndex={0} style={{ gap: spacing.sm }}>
               <View style={styles.rowBetween}>
                 <Text
                   style={[

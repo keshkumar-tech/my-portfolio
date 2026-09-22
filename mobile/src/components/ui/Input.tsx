@@ -26,19 +26,28 @@ export const Input = forwardRef<TextInput, Props>(function Input(
   { label, error, hint, icon, required, containerStyle, style, ...rest },
   ref,
 ) {
-  const { colors, radius, spacing, typography } = useTheme();
+  const { colors, radius, spacing, typography, accentAt } = useTheme();
   const [focused, setFocused] = useState(false);
+
+  // Fields tint themselves with the rotating accent so a long form reads as
+  // colourful rather than a wall of grey — the label + icon take the hue.
+  const accent = accentAt(0);
 
   const borderColor = error
     ? colors.danger
     : focused
-      ? colors.accent
+      ? accent.base
       : colors.border;
 
   return (
     <View style={[{ gap: spacing.xs }, containerStyle]}>
       {label ? (
-        <Text style={[typography.label, { color: colors.muted }]}>
+        <Text
+          style={[
+            typography.label,
+            { color: focused ? accent.base : colors.muted },
+          ]}
+        >
           {label}
           {required ? <Text style={{ color: colors.danger }}> *</Text> : null}
         </Text>
@@ -52,6 +61,10 @@ export const Input = forwardRef<TextInput, Props>(function Input(
             borderColor,
             borderRadius: radius.lg,
             paddingHorizontal: spacing.md,
+            // Glow ring while focused, matching the web's `.input-vivid`.
+            ...(focused
+              ? { shadowColor: accent.base, shadowOpacity: 0.35, shadowRadius: 6, elevation: 3 }
+              : null),
           },
         ]}
       >
@@ -59,7 +72,7 @@ export const Input = forwardRef<TextInput, Props>(function Input(
           <Ionicons
             name={icon}
             size={18}
-            color={focused ? colors.accent : colors.muted}
+            color={focused ? accent.base : colors.muted}
           />
         ) : null}
         <TextInput
@@ -132,13 +145,19 @@ export const TextArea = forwardRef<TextInput, Props>(function TextArea(
   { label, error, hint, required, containerStyle, style, ...rest },
   ref,
 ) {
-  const { colors, radius, spacing, typography } = useTheme();
+  const { colors, radius, spacing, typography, accentAt } = useTheme();
   const [focused, setFocused] = useState(false);
+  const accent = accentAt(1);
 
   return (
     <View style={[{ gap: spacing.xs }, containerStyle]}>
       {label ? (
-        <Text style={[typography.label, { color: colors.muted }]}>
+        <Text
+          style={[
+            typography.label,
+            { color: focused ? accent.base : colors.muted },
+          ]}
+        >
           {label}
           {required ? <Text style={{ color: colors.danger }}> *</Text> : null}
         </Text>
@@ -166,7 +185,7 @@ export const TextArea = forwardRef<TextInput, Props>(function TextArea(
             borderColor: error
               ? colors.danger
               : focused
-                ? colors.accent
+                ? accent.base
                 : colors.border,
             borderWidth: StyleSheet.hairlineWidth,
             borderRadius: radius.lg,

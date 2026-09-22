@@ -1,5 +1,7 @@
 export { Button, IconButton } from "./Button";
 export { Card } from "./Card";
+export { AccentBar } from "./AccentBar";
+export { AccentIcon } from "./AccentIcon";
 export { Badge, statusTone, statusLabel } from "./Badge";
 export { Input, PasswordInput, TextArea } from "./Input";
 export { BottomSheet } from "./BottomSheet";

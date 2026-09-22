@@ -49,3 +49,21 @@ export const shadows = {
 /** Minimum touch target sizes for comfortable mobile taps. */
 export const hitSlop = { top: 8, bottom: 8, left: 8, right: 8 };
 export const MIN_TOUCH = 44;
+
+/**
+ * Motion presets.
+ *
+ * Durations are in ms and spring configs are the values the built-in
+ * Animated API accepts, so no extra animation dependency is required. Kept
+ * short (300–450ms) so the UI feels responsive rather than sluggish.
+ */
+export const motion = {
+  fast: 220,
+  base: 320,
+  slow: 450,
+  spring: { friction: 7, tension: 60, useNativeDriver: true },
+  /** How far a card lifts on press/hover-equivalent. */
+  lift: 5,
+  /** Press-in scale for tappable cards + buttons. */
+  pressScale: 0.975,
+} as const;

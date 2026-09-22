@@ -1,4 +1,4 @@
-import React, { useCallback } from "react";
+import React, { useCallback, useState } from "react";
 import {
   Image,
   Pressable,
@@ -18,6 +18,7 @@ import {
   projectsApi,
   resumesApi,
   skillsApi,
+  faqsApi,
 } from "../../../src/api";
 import { mediaUrl } from "../../../src/config/env";
 import { useAsync } from "../../../src/hooks/useAsync";
@@ -25,6 +26,7 @@ import { useSiteContent } from "../../../src/hooks/useSiteContent";
 import { useAuth } from "../../../src/context/AuthProvider";
 import { useTheme } from "../../../src/theme";
 import {
+  AccentIcon,
   Badge,
   Card,
   ErrorState,
@@ -36,6 +38,7 @@ import {
 import type {
   Certificate,
   Experience,
+  Faq,
   Profile,
   Project,
   Resume,
@@ -56,11 +59,14 @@ const HOME_DEFAULTS = {
   experience_heading: "Experience",
   projects_heading: "Projects",
   achievements_heading: "Achievements",
+  faq_heading: "Frequently Asked Questions",
+  faq_subheading:
+    "The things people usually ask before we start working together.",
 };
 
 /** Bundles every Home-screen request into one loader so states stay coherent. */
 async function loadHome() {
-  const [projects, skills, experience, certs, profile, resumes] =
+  const [projects, skills, experience, certs, profile, resumes, faqs] =
     await Promise.all([
       projectsApi.list().catch(() => [] as Project[]),
       skillsApi.list().catch(() => [] as Skill[]),
@@ -68,8 +74,9 @@ async function loadHome() {
       certificatesApi.list().catch(() => [] as Certificate[]),
       profileApi.list().catch(() => [] as Profile[]),
       resumesApi.list().catch(() => [] as Resume[]),
+      faqsApi.list().catch(() => [] as Faq[]),
     ]);
-  return { projects, skills, experience, certs, profile, resumes };
+  return { projects, skills, experience, certs, profile, resumes, faqs };
 }
 
 export default function HomeScreen() {
@@ -93,6 +100,10 @@ export default function HomeScreen() {
   const certs = (data?.certs ?? []).slice(0, 3);
   const profile = data?.profile?.[0] ?? null;
   const resumes = data?.resumes ?? [];
+  const faqs = data?.faqs ?? [];
+
+  // Which FAQ is expanded (null = all closed). Mirrors the web accordion.
+  const [openFaq, setOpenFaq] = useState<number | null>(null);
 
   const avatarUrl = mediaUrl(profile?.avatar ?? null);
   const primaryResume = resumes.find((r) => r.is_primary) || resumes[0] || null;
@@ -292,26 +303,95 @@ export default function HomeScreen() {
           icon="briefcase-outline"
           value={profile?.years_experience ?? 0}
           label="Years Exp."
+          accentIndex={0}
         />
         <StatCard
           icon="folder-open-outline"
           value={projects.length}
           label="Projects"
+          accentIndex={1}
         />
         <StatCard
           icon="people-outline"
           value={profile?.clients_satisfied ?? 0}
           label="Clients"
+          accentIndex={2}
         />
       </View>
 
       {/* -------- About preview -------- */}
-      <Section
-        title={content.about_heading}
-        subtitle={content.about_preview}
-        onPress={() => router.push("/(app)/(tabs)/about")}
-        linkLabel="Read full story"
-      />
+      {/* Photo + a real paragraph + live facts, so the section reads as an
+          introduction rather than a single link. */}
+      <View style={{ paddingHorizontal: spacing.lg, marginTop: spacing.xxl }}>
+        <SectionTitle title={content.about_heading} />
+        <Card variant="vivid" accentIndex={0} style={{ gap: spacing.md }}>
+          <View style={styles.aboutRow}>
+            {avatarUrl ? (
+              <Image
+                source={{ uri: avatarUrl }}
+                style={[styles.aboutPhoto, { borderColor: colors.accent }]}
+              />
+            ) : (
+              <View
+                style={[
+                  styles.aboutPhoto,
+                  styles.aboutPhotoEmpty,
+                  { backgroundColor: colors.surface, borderColor: colors.border },
+                ]}
+              >
+                <Ionicons name="person-outline" size={34} color={colors.muted} />
+              </View>
+            )}
+
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={[typography.h4, { color: colors.text }]}>
+                {profile?.full_name || "Your Name"}
+              </Text>
+              <Text style={[typography.caption, { color: colors.accent }]}>
+                {(content.hero_roles || "Full Stack Developer").split(",")[0].trim()}
+              </Text>
+              {profile?.location ? (
+                <Text
+                  style={[
+                    typography.caption,
+                    { color: colors.muted, marginTop: 2 },
+                  ]}
+                >
+                  {profile.location}
+                </Text>
+              ) : null}
+            </View>
+          </View>
+
+          <Text
+            style={[typography.bodySm, { color: colors.muted, lineHeight: 21 }]}
+          >
+            {content.about_preview}
+          </Text>
+
+          {/* Live numbers rather than filler, mirroring the web section. */}
+          <View style={styles.aboutFacts}>
+            <Badge label={`${projects.length} projects`} tone="brand" />
+            {profile?.years_experience ? (
+              <Badge label={`${profile.years_experience}+ yrs experience`} />
+            ) : null}
+            {skills.length ? (
+              <Badge label={`${skills.length} skills`} />
+            ) : null}
+          </View>
+
+          <Pressable
+            onPress={() => router.push("/(app)/(tabs)/about")}
+            accessibilityRole="button"
+            style={styles.aboutLink}
+          >
+            <Text style={[typography.bodySm, { color: colors.accent }]}>
+              Read full story
+            </Text>
+            <Ionicons name="arrow-forward" size={15} color={colors.accent} />
+          </Pressable>
+        </Card>
+      </View>
 
       {/* -------- Skills preview -------- */}
       <View style={{ paddingHorizontal: spacing.lg, marginTop: spacing.xxl }}>
@@ -329,10 +409,23 @@ export default function HomeScreen() {
           }
         />
         <View style={styles.grid}>
-          {skills.map((s) => (
-            <Card key={s.id} style={styles.gridItem} variant="glass">
+          {skills.map((s, i) => (
+            <Card
+              key={s.id}
+              style={styles.gridItem}
+              variant="vivid"
+              accentIndex={i}
+            >
+              <AccentIcon
+                letter={s.name.slice(0, 1)}
+                accentIndex={i}
+                size={30}
+              />
               <Text
-                style={[typography.bodyStrong, { color: colors.text }]}
+                style={[
+                  typography.bodyStrong,
+                  { color: colors.text, marginTop: 8 },
+                ]}
                 numberOfLines={2}
               >
                 {s.name}
@@ -367,7 +460,12 @@ export default function HomeScreen() {
         />
         <View style={{ gap: spacing.md }}>
           {experience.map((e, i) => (
-            <Card key={e.id} variant="glass" style={{ gap: spacing.xs }}>
+            <Card
+              key={e.id}
+              variant="vivid"
+              accentIndex={i}
+              style={{ gap: spacing.xs }}
+            >
               <View style={styles.rowBetween}>
                 <Text style={[typography.monoXs, { color: colors.accent }]}>
                   {String(i + 1).padStart(2, "0")}
@@ -409,11 +507,9 @@ export default function HomeScreen() {
               key={p.id}
               onPress={() => router.push("/(app)/(tabs)/projects")}
             >
-              <Card variant="glass" style={{ gap: spacing.sm }}>
+              <Card variant="vivid" accentIndex={i} style={{ gap: spacing.sm }}>
                 <View style={styles.rowBetween}>
-                  <Text style={[typography.monoXs, { color: colors.accent }]}>
-                    {String(i + 1).padStart(2, "0")}
-                  </Text>
+                  <AccentIcon accentIndex={i} size={28} letter={String(i + 1)} />
                   <Badge
                     label={statusLabel(p.status)}
                     tone={statusTone(p.status)}
@@ -460,10 +556,10 @@ export default function HomeScreen() {
           }
         />
         <View style={{ gap: spacing.md }}>
-          {certs.map((c) => {
+          {certs.map((c, i) => {
             const uri = mediaUrl(c.image);
             return (
-              <Card key={c.id} variant="glass" padded={false}>
+              <Card key={c.id} variant="vivid" accentIndex={i} padded={false}>
                 <View
                   style={{
                     flexDirection: "row",
@@ -509,6 +605,59 @@ export default function HomeScreen() {
           })}
         </View>
       </View>
+
+      {/* -------- FAQs (tap a question to reveal its answer) -------- */}
+      {faqs.length > 0 && (
+        <View style={{ paddingHorizontal: spacing.lg, marginTop: spacing.xxl }}>
+          <SectionTitle
+            title={content.faq_heading}
+            subtitle={content.faq_subheading}
+          />
+          <View style={{ gap: spacing.md }}>
+            {faqs.map((f, i) => {
+              const open = openFaq === f.id;
+              return (
+                <Card key={f.id} variant="vivid" accentIndex={i}>
+                  <Pressable
+                    onPress={() => setOpenFaq(open ? null : f.id)}
+                    accessibilityRole="button"
+                    accessibilityState={{ expanded: open }}
+                    style={styles.faqHeader}
+                  >
+                    <Text
+                      style={[
+                        typography.bodyStrong,
+                        { color: colors.text, flex: 1 },
+                      ]}
+                    >
+                      {f.question}
+                    </Text>
+                    <Ionicons
+                      name={open ? "remove-circle" : "add-circle"}
+                      size={20}
+                      color={colors.accent}
+                    />
+                  </Pressable>
+                  {open ? (
+                    <Text
+                      style={[
+                        typography.bodySm,
+                        {
+                          color: colors.muted,
+                          lineHeight: 21,
+                          marginTop: spacing.sm,
+                        },
+                      ]}
+                    >
+                      {f.answer}
+                    </Text>
+                  ) : null}
+                </Card>
+              );
+            })}
+          </View>
+        </View>
+      )}
     </ScrollView>
     </View>
   );
@@ -520,25 +669,27 @@ function StatCard({
   icon,
   value,
   label,
+  accentIndex = 0,
 }: {
   icon: keyof typeof Ionicons.glyphMap;
   value: number;
   label: string;
+  accentIndex?: number;
 }) {
   const { colors, radius, spacing, typography } = useTheme();
   return (
-    <View
+    <Card
+      variant="vivid"
+      accentIndex={accentIndex}
       style={[
         styles.statCard,
         {
-          backgroundColor: colors.surface,
-          borderColor: colors.border,
           borderRadius: radius.xl,
           padding: spacing.md,
         },
       ]}
     >
-      <Ionicons name={icon} size={22} color={colors.accent} />
+      <AccentIcon icon={icon} accentIndex={accentIndex} size={34} />
       <Text style={[typography.h2, { color: colors.text, fontSize: 22 }]}>
         {value}+
       </Text>
@@ -548,7 +699,7 @@ function StatCard({
       >
         {label}
       </Text>
-    </View>
+    </Card>
   );
 }
 
@@ -615,4 +766,9 @@ const styles = StyleSheet.create({
   },
   techWrap: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
   certThumb: { width: 76, height: 76 },
+  faqHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
 });

@@ -24,7 +24,7 @@ export function PillTabs<T extends string>({
   value: T;
   onChange: (value: T) => void;
 }) {
-  const { colors, radius, spacing, typography } = useTheme();
+  const { colors, radius, spacing, typography, shadows } = useTheme();
 
   return (
     <ScrollView
@@ -47,6 +47,9 @@ export function PillTabs<T extends string>({
                 borderColor: active ? colors.accent : colors.border,
                 borderRadius: radius.pill,
                 opacity: pressed ? 0.85 : 1,
+                // Colour-matched halo on the selected pill, so the active tab
+                // reads clearly in both themes without changing its size.
+                ...(active ? shadows.sm : null),
               },
             ]}
           >

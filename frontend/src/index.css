@@ -8,6 +8,17 @@
   --color-gradientFrom: #7C3AED;
   --color-gradientTo: #EC4899;
 
+  /* Extended vivid palette — used for the colourful card accents, chips and
+     hover glows. Each is a real brand-adjacent hue so nothing looks arbitrary. */
+  --color-violet: #8B5CF6;
+  --color-fuchsia: #D946EF;
+  --color-cyan: #22D3EE;
+  --color-teal: #2DD4BF;
+  --color-amber: #FBBF24;
+  --color-orange: #FB7185;
+  --color-lime: #A3E635;
+  --color-sky: #38BDF8;
+
   /* Theme-swappable tokens. The utility classes (bg-dark, bg-darkCard,
      text-light, text-muted) are generated from these, but their VALUE is
      a runtime CSS variable redefined under :root / .dark below — so the
@@ -48,6 +59,19 @@
   --page-glow-1: rgba(124, 58, 237, 0.14);
   --page-glow-2: rgba(236, 72, 153, 0.12);
   --scrollbar-track: #E7E7F0;
+
+  /* Colourful card system — a per-card accent hue plus the tint/glow that
+     the hover states animate. Light theme keeps tints soft (low alpha) so
+     text contrast is never affected. */
+  --card-accent: #8B5CF6;
+  --card-accent-2: #EC4899;
+  --card-tint: rgba(139, 92, 246, 0.08);
+  --card-glow: rgba(139, 92, 246, 0.28);
+  --card-ring: rgba(139, 92, 246, 0.45);
+  --mesh-1: rgba(124, 58, 237, 0.18);
+  --mesh-2: rgba(236, 72, 153, 0.16);
+  --mesh-3: rgba(34, 211, 238, 0.16);
+  --mesh-4: rgba(251, 191, 36, 0.14);
 }
 
 /* ---- Dark theme ---- */
@@ -66,7 +90,38 @@
   --page-glow-1: rgba(124, 58, 237, 0.22);
   --page-glow-2: rgba(236, 72, 153, 0.18);
   --scrollbar-track: #0F0F1A;
+
+  /* Dark theme brightens the same accents so they pop against the deep bg. */
+  --card-accent: #A78BFA;
+  --card-accent-2: #F472B6;
+  --card-tint: rgba(167, 139, 250, 0.10);
+  --card-glow: rgba(167, 139, 250, 0.40);
+  --card-ring: rgba(167, 139, 250, 0.60);
+  --mesh-1: rgba(124, 58, 237, 0.32);
+  --mesh-2: rgba(236, 72, 153, 0.26);
+  --mesh-3: rgba(34, 211, 238, 0.22);
+  --mesh-4: rgba(251, 191, 36, 0.18);
 }
+
+/* ---- Per-card accent hues ------------------------------------------------
+   `.accent-a` … `.accent-f` cycle six vivid hues. Put one on a card so its
+   border, glow and gradient stripe take that colour; the values are plain
+   hex so the SAME class reads well in both themes (the surrounding tints
+   still come from --card-* above, which are theme-aware). */
+.accent-a { --card-accent: #8B5CF6; --card-accent-2: #EC4899; }
+.accent-b { --card-accent: #22D3EE; --card-accent-2: #3B82F6; }
+.accent-c { --card-accent: #EC4899; --card-accent-2: #F59E0B; }
+.accent-d { --card-accent: #2DD4BF; --card-accent-2: #22D3EE; }
+.accent-e { --card-accent: #FBBF24; --card-accent-2: #FB7185; }
+.accent-f { --card-accent: #A3E635; --card-accent-2: #2DD4BF; }
+
+/* Dark theme uses the lighter siblings so the hue stays legible on #0F0F1A. */
+.dark .accent-a { --card-accent: #A78BFA; --card-accent-2: #F472B6; }
+.dark .accent-b { --card-accent: #67E8F9; --card-accent-2: #93C5FD; }
+.dark .accent-c { --card-accent: #F472B6; --card-accent-2: #FCD34D; }
+.dark .accent-d { --card-accent: #5EEAD4; --card-accent-2: #67E8F9; }
+.dark .accent-e { --card-accent: #FDE047; --card-accent-2: #FDA4AF; }
+.dark .accent-f { --card-accent: #BEF264; --card-accent-2: #5EEAD4; }
 
 html {
   scroll-behavior: smooth;
@@ -317,4 +372,748 @@ h1, h2, h3, h4, h5, h6 {
 /* Small "online" dot on the launcher. */
 .support-online-dot {
   box-shadow: 0 0 0 2px rgba(17, 24, 39, 0.85);
+}
+
+/* ============================================================
+   COLOURFUL ANIMATION LAYER
+   Purely additive: every rule here is a new class, or a hover /
+   transition enhancement. No existing selector's layout, sizing
+   or logic is changed, and nothing here touches data flow.
+   All animation is disabled under `prefers-reduced-motion`.
+   ============================================================ */
+
+/* ---- Keyframes ---------------------------------------------------------- */
+
+/* Soft drifting colour blobs behind a section (page background mesh). */
+@keyframes mesh-drift {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  33%      { transform: translate3d(4%, -3%, 0) scale(1.08); }
+  66%      { transform: translate3d(-3%, 3%, 0) scale(0.96); }
+}
+
+/* Flowing multi-stop gradient — used on headings and hero text. */
+@keyframes gradient-flow {
+  0%, 100% { background-position: 0% 50%; }
+  50%      { background-position: 100% 50%; }
+}
+
+/* Gentle vertical float for icons / badges. */
+@keyframes float-y {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-6px); }
+}
+
+/* Animated conic shine that sweeps across a card border on hover. */
+@keyframes border-sweep {
+  0%   { background-position: 0% 50%; }
+  100% { background-position: 200% 50%; }
+}
+
+/* Growing/sheening bar for skill + stat progress. */
+@keyframes shine-sweep {
+  0%   { transform: translateX(-120%); }
+  100% { transform: translateX(220%); }
+}
+
+/* Pop-in for chips, badges and list markers. */
+@keyframes pop-in {
+  0%   { opacity: 0; transform: scale(0.86) translateY(6px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+/* Slow spin used behind gradient rings. */
+@keyframes spin-slow {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+
+/* Pulsing halo ring around avatars / stat icons. */
+@keyframes halo-pulse {
+  0%, 100% { opacity: 0.55; transform: scale(1); }
+  50%      { opacity: 0.15; transform: scale(1.14); }
+}
+
+/* ---- Animated gradient text -------------------------------------------- */
+/* Extends .gradient-text with a moving 4-stop vivid gradient. Apply on top
+   of an existing heading; layout is identical, only the paint animates. */
+.gradient-text-animated {
+  background-image: linear-gradient(
+    90deg,
+    #8B5CF6 0%, #EC4899 25%, #22D3EE 50%, #FBBF24 75%, #8B5CF6 100%
+  );
+  background-size: 300% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: gradient-flow 8s ease infinite;
+}
+
+/* ---- Colourful card ---------------------------------------------------- */
+/* Base: keeps the existing radius/padding from the utility classes and adds
+   a vivid accent stripe, tint and animated hover glow. `position: relative`
+   + `overflow: hidden` are already used by the cards it is applied to. */
+.card-vivid {
+  position: relative;
+  isolation: isolate;
+  background-image: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--card-accent) 12%, transparent) 0%,
+    transparent 55%
+  );
+  border-color: color-mix(in srgb, var(--card-accent) 32%, var(--surface-border));
+  transition:
+    transform 0.4s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.4s ease,
+    border-color 0.4s ease,
+    background-color 0.4s ease;
+}
+
+/* The top accent stripe that grows wider on hover. */
+.card-vivid::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  height: 3px;
+  z-index: 2;
+  background-image: linear-gradient(
+    90deg,
+    var(--card-accent) 0%,
+    var(--card-accent-2) 50%,
+    var(--card-accent) 100%
+  );
+  background-size: 200% 100%;
+  transform: scaleX(0.35);
+  transform-origin: left center;
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* A soft colour halo that fades in behind the card content. */
+.card-vivid::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  background: radial-gradient(
+    120% 90% at 50% 0%,
+    var(--card-tint) 0%,
+    transparent 70%
+  );
+  opacity: 0;
+  transition: opacity 0.45s ease;
+}
+
+.card-vivid > * { position: relative; z-index: 1; }
+
+.card-vivid:hover {
+  transform: translateY(-6px) scale(1.012);
+  border-color: var(--card-accent);
+  box-shadow:
+    0 18px 48px -18px var(--card-glow),
+    0 0 0 1px var(--card-ring) inset;
+}
+
+.card-vivid:hover::before {
+  transform: scaleX(1);
+  animation: border-sweep 2.4s linear infinite;
+}
+
+.card-vivid:hover::after { opacity: 1; }
+
+/* Lift + tilt only (no colour change) for cards that keep the plain glass
+   background but should still feel alive on hover. */
+.card-lift {
+  transition:
+    transform 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.35s ease,
+    border-color 0.35s ease;
+}
+.card-lift:hover {
+  transform: translateY(-5px);
+  border-color: color-mix(in srgb, var(--card-accent) 55%, transparent);
+  box-shadow: 0 16px 40px -20px var(--card-glow);
+}
+
+/* Icon tile inside a card — gets a colourful backing and floats on hover. */
+.icon-vivid {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 14px;
+  color: #fff;
+  background-image: linear-gradient(135deg, var(--card-accent), var(--card-accent-2));
+  box-shadow: 0 8px 20px -10px var(--card-glow);
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.card-vivid:hover .icon-vivid,
+.card-lift:hover .icon-vivid {
+  transform: translateY(-3px) rotate(-4deg) scale(1.06);
+}
+
+/* ---- Skill / stat progress bar ----------------------------------------- */
+.bar-vivid {
+  position: relative;
+  overflow: hidden;
+  background-image: linear-gradient(
+    90deg,
+    var(--card-accent) 0%,
+    var(--card-accent-2) 55%,
+    var(--card-accent) 100%
+  );
+  background-size: 200% 100%;
+  animation: gradient-flow 4.5s ease infinite;
+}
+
+/* Moving highlight that sweeps across a filled bar. */
+.bar-shine::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.55),
+    transparent
+  );
+  animation: shine-sweep 2.6s ease-in-out infinite;
+}
+
+/* ---- Floating decorations ---------------------------------------------- */
+.float-slow { animation: float-y 5s ease-in-out infinite; }
+.float-slower { animation: float-y 7s ease-in-out infinite; }
+.spin-slow { animation: spin-slow 14s linear infinite; }
+.halo-pulse { animation: halo-pulse 3.4s ease-in-out infinite; }
+.pop-in { animation: pop-in 0.45s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+/* ---- Chip / tag hover --------------------------------------------------- */
+/* Chips keep their existing size; only colour + a slight lift animate. */
+.chip-hover {
+  transition:
+    transform 0.25s ease,
+    color 0.25s ease,
+    border-color 0.25s ease,
+    background-color 0.25s ease;
+}
+.chip-hover:hover {
+  transform: translateY(-2px);
+  color: var(--card-accent);
+  border-color: color-mix(in srgb, var(--card-accent) 60%, transparent);
+  background-color: color-mix(in srgb, var(--card-accent) 14%, transparent);
+}
+
+/* ---- Page background mesh ---------------------------------------------- */
+/* Fixed, non-interactive colour field behind all content. `pointer-events:
+   none` + `z-index: -1` guarantee it never intercepts clicks or covers text;
+   it paints over the body background only. */
+.page-mesh {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  overflow: hidden;
+}
+.page-mesh span {
+  position: absolute;
+  display: block;
+  border-radius: 9999px;
+  filter: blur(72px);
+  animation: mesh-drift 18s ease-in-out infinite;
+}
+.page-mesh span:nth-child(1) {
+  width: 46vw; height: 46vw; top: -12vw; left: -10vw;
+  background: var(--mesh-1);
+}
+.page-mesh span:nth-child(2) {
+  width: 40vw; height: 40vw; top: 8vw; right: -12vw;
+  background: var(--mesh-2); animation-delay: -4s;
+}
+.page-mesh span:nth-child(3) {
+  width: 34vw; height: 34vw; bottom: -10vw; left: 24vw;
+  background: var(--mesh-3); animation-delay: -8s;
+}
+.page-mesh span:nth-child(4) {
+  width: 30vw; height: 30vw; bottom: 12vw; right: 14vw;
+  background: var(--mesh-4); animation-delay: -12s;
+}
+
+/* ---- Gradient ring around avatars -------------------------------------- */
+.avatar-ring {
+  position: relative;
+}
+.avatar-ring::before {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border-radius: inherit;
+  z-index: -1;
+  background: conic-gradient(
+    from 0deg,
+    #8B5CF6, #EC4899, #22D3EE, #FBBF24, #8B5CF6
+  );
+  animation: spin-slow 10s linear infinite;
+  opacity: 0.85;
+}
+
+/* ---- Interactive buttons (colour sheen on hover) ----------------------- */
+.btn-vivid {
+  position: relative;
+  overflow: hidden;
+  transition:
+    transform 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.3s ease;
+}
+.btn-vivid::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    110deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.35) 50%,
+    transparent 80%
+  );
+  transform: translateX(-130%);
+  transition: transform 0.6s ease;
+}
+.btn-vivid:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 14px 32px -14px var(--card-glow, rgba(124, 58, 237, 0.5));
+}
+.btn-vivid:hover::after { transform: translateX(130%); }
+
+/* ---- Colourful underline for section headings --------------------------- */
+.headline-bar {
+  display: inline-block;
+  height: 4px;
+  width: 68px;
+  border-radius: 9999px;
+  background-image: linear-gradient(90deg, #8B5CF6, #EC4899, #22D3EE, #FBBF24, #8B5CF6);
+  background-size: 300% 100%;
+  animation: gradient-flow 7s ease infinite;
+}
+
+/* ---- Sidebar nav active/hover glow ------------------------------------- */
+.nav-glow {
+  transition:
+    background-color 0.3s ease,
+    color 0.3s ease,
+    box-shadow 0.3s ease,
+    transform 0.3s ease;
+}
+.nav-glow:hover {
+  transform: translateX(3px);
+  box-shadow: inset 3px 0 0 0 var(--card-accent, #8B5CF6);
+}
+
+/* ---- Respect reduced-motion for everything added above ------------------ */
+@media (prefers-reduced-motion: reduce) {
+  .gradient-text-animated,
+  .bar-vivid,
+  .bar-shine::after,
+  .float-slow,
+  .float-slower,
+  .spin-slow,
+  .halo-pulse,
+  .pop-in,
+  .page-mesh span,
+  .avatar-ring::before,
+  .card-vivid::before {
+    animation: none;
+  }
+  .card-vivid,
+  .card-lift,
+  .chip-hover,
+  .btn-vivid,
+  .nav-glow,
+  .icon-vivid {
+    transition: none;
+  }
+  .card-vivid:hover { transform: none; }
+  .card-lift:hover { transform: none; }
+}
+
+/* ============================================================
+   ADMIN UI LAYER
+   Reusable, colourful primitives for the dashboard. These are NEW
+   classes only — no existing selector is altered, so applying them
+   to an admin page never changes its layout or logic.
+   Everything is defined for both themes via the --card-* tokens.
+   ============================================================ */
+
+/* ---- Buttons ------------------------------------------------------------ */
+
+/* Primary gradient CTA with the sweeping shine (matches the public pages). */
+.btn-primary-vivid {
+  position: relative;
+  overflow: hidden;
+  background-image: linear-gradient(90deg, var(--card-accent), var(--card-accent-2));
+  color: #fff;
+  font-weight: 700;
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.3s ease;
+  box-shadow: 0 10px 24px -14px var(--card-glow);
+}
+.btn-primary-vivid::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    110deg,
+    transparent 25%,
+    rgba(255, 255, 255, 0.4) 50%,
+    transparent 75%
+  );
+  transform: translateX(-130%);
+  transition: transform 0.6s ease;
+}
+.btn-primary-vivid:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 16px 34px -14px var(--card-glow);
+}
+.btn-primary-vivid:hover::after { transform: translateX(130%); }
+
+/* Quiet outline button that fills with its accent on hover. */
+.btn-ghost-vivid {
+  transition: color 0.25s ease, border-color 0.25s ease,
+    background-color 0.25s ease, transform 0.25s ease;
+}
+.btn-ghost-vivid:hover {
+  transform: translateY(-1px);
+  color: var(--card-accent);
+  border-color: color-mix(in srgb, var(--card-accent) 60%, transparent);
+  background-color: color-mix(in srgb, var(--card-accent) 12%, transparent);
+}
+
+/* Small round icon action (edit / delete / open) used in table rows. */
+.icon-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  transition: background-color 0.22s ease, color 0.22s ease, transform 0.22s ease;
+}
+.icon-action:hover {
+  transform: translateY(-2px) scale(1.06);
+  background-color: color-mix(in srgb, var(--card-accent) 16%, transparent);
+  color: var(--card-accent);
+}
+.icon-action-danger:hover {
+  background-color: color-mix(in srgb, #F87171 18%, transparent);
+  color: #F87171 !important;
+}
+
+/* ---- Inputs ------------------------------------------------------------- */
+
+/* Focus ring that matches the card accent instead of a flat border swap. */
+.input-vivid {
+  transition: border-color 0.25s ease, box-shadow 0.25s ease,
+    background-color 0.25s ease;
+}
+.input-vivid:focus,
+.input-vivid:focus-visible {
+  border-color: var(--card-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--card-accent) 22%, transparent);
+  outline: none;
+}
+
+/* ---- Panels / sections -------------------------------------------------- */
+
+/* Glass panel with a colourful top edge and hover glow. */
+.panel-vivid {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  transition: border-color 0.35s ease, box-shadow 0.35s ease;
+}
+.panel-vivid::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  height: 3px;
+  background-image: linear-gradient(
+    90deg,
+    var(--card-accent),
+    var(--card-accent-2),
+    var(--card-accent)
+  );
+  background-size: 200% 100%;
+  animation: gradient-flow 6s ease infinite;
+}
+.panel-vivid:hover {
+  border-color: color-mix(in srgb, var(--card-accent) 45%, transparent);
+  box-shadow: 0 18px 44px -26px var(--card-glow);
+}
+
+/* Modal / dialog shell: gradient border + entry animation. */
+.modal-vivid {
+  position: relative;
+  overflow: hidden;
+  animation: pop-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.modal-vivid::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  height: 3px;
+  background-image: linear-gradient(
+    90deg,
+    var(--card-accent),
+    var(--card-accent-2),
+    var(--card-accent)
+  );
+  background-size: 200% 100%;
+  animation: gradient-flow 5s ease infinite;
+}
+
+/* Backdrop fade for the overlay behind a modal. */
+@keyframes scrim-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+.scrim-in { animation: scrim-in 0.22s ease both; }
+
+/* ---- Table rows --------------------------------------------------------- */
+
+/* Zebra + accent rail on hover, so rows are easy to follow across. */
+.row-vivid {
+  transition: background-color 0.25s ease, box-shadow 0.25s ease,
+    transform 0.25s ease;
+}
+.row-vivid:hover {
+  background-color: color-mix(in srgb, var(--card-accent) 10%, transparent);
+  box-shadow: inset 3px 0 0 0 var(--card-accent);
+}
+
+/* ---- Chips / pills ------------------------------------------------------ */
+
+/* Stat pill in dashboards (icon + number + label). */
+.stat-vivid {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.35s ease, border-color 0.35s ease;
+}
+.stat-vivid::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(
+    130% 100% at 50% 0%,
+    color-mix(in srgb, var(--card-accent) 20%, transparent) 0%,
+    transparent 72%
+  );
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+.stat-vivid:hover {
+  transform: translateY(-5px) scale(1.015);
+  border-color: var(--card-accent);
+  box-shadow: 0 18px 40px -22px var(--card-glow);
+}
+.stat-vivid:hover::after { opacity: 1; }
+
+/* Big animated number inside a stat pill. */
+.stat-number {
+  background-image: linear-gradient(
+    90deg,
+    var(--card-accent),
+    var(--card-accent-2),
+    var(--card-accent)
+  );
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: gradient-flow 6s ease infinite;
+}
+
+/* ---- Charts / progress -------------------------------------------------- */
+
+/* Reusable multi-hue bar used by the dashboard's "top technologies" list. */
+.hbar-vivid {
+  position: relative;
+  overflow: hidden;
+  background-image: linear-gradient(
+    90deg,
+    var(--card-accent),
+    var(--card-accent-2)
+  );
+  animation: gradient-flow 5s ease infinite;
+  background-size: 200% 100%;
+}
+
+/* ---- Tabs --------------------------------------------------------------- */
+
+/* Admin sub-navigation pill. Active state takes the brand gradient. */
+.tab-vivid {
+  transition: color 0.25s ease, background-color 0.25s ease,
+    border-color 0.25s ease, transform 0.25s ease;
+}
+.tab-vivid:hover {
+  transform: translateY(-1px);
+  color: var(--card-accent);
+  border-color: color-mix(in srgb, var(--card-accent) 55%, transparent);
+}
+.tab-vivid-active {
+  background-image: linear-gradient(90deg, #6D28D9, #EC4899);
+  color: #fff !important;
+  border-color: transparent !important;
+  box-shadow: 0 8px 20px -12px rgba(124, 58, 237, 0.7);
+}
+
+/* ---- Skeleton loading shimmer ------------------------------------------- */
+
+@keyframes skeleton-shimmer {
+  0%   { background-position: -180% 0; }
+  100% { background-position: 180% 0; }
+}
+.skeleton-vivid {
+  background-image: linear-gradient(
+    90deg,
+    var(--surface) 25%,
+    color-mix(in srgb, var(--card-accent) 16%, var(--surface)) 50%,
+    var(--surface) 75%
+  );
+  background-size: 180% 100%;
+  animation: skeleton-shimmer 1.5s ease-in-out infinite;
+}
+
+/* ---- Reduced motion ---------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  .btn-primary-vivid,
+  .btn-ghost-vivid,
+  .icon-action,
+  .input-vivid,
+  .panel-vivid,
+  .modal-vivid,
+  .row-vivid,
+  .stat-vivid,
+  .tab-vivid,
+  .scrim-in,
+  .skeleton-vivid {
+    animation: none;
+    transition: none;
+  }
+  .panel-vivid::before,
+  .modal-vivid::before,
+  .stat-number,
+  .hbar-vivid {
+    animation: none;
+  }
+  .btn-primary-vivid:hover,
+  .icon-action:hover,
+  .stat-vivid:hover,
+  .tab-vivid:hover {
+    transform: none;
+  }
+}
+
+/* ============================================================
+   AI ASSISTANT LAUNCHER — automatic zoom in / out breathing pulse
+   ============================================================
+   The assistant button gently zooms in and out on its own so it reads as
+   "alive" and catches a first-time visitor's eye without being obnoxious.
+   Two layers:
+     .ai-pulse        — the button itself, a slow scale breath
+     .ai-halo         — an expanding ring behind it, so the zoom has a
+                        visible "ping" rather than a static resize
+   Both pause on hover so the button settles under the cursor.
+   ============================================================ */
+@keyframes ai-breathe {
+  0%, 100% { transform: scale(1); }
+  50%      { transform: scale(1.11); }
+}
+
+@keyframes ai-halo {
+  0%   { opacity: 0.5;  transform: scale(0.92); }
+  70%  { opacity: 0;    transform: scale(1.5); }
+  100% { opacity: 0;    transform: scale(1.5); }
+}
+
+.ai-pulse {
+  animation: ai-breathe 2.6s ease-in-out infinite;
+  transform-origin: center;
+}
+.ai-pulse:hover,
+.ai-pulse:focus-visible {
+  animation-play-state: paused;
+}
+
+.ai-halo {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  background: radial-gradient(circle, rgba(139, 92, 246, 0.55), transparent 70%);
+  pointer-events: none;
+  animation: ai-halo 2.6s ease-out infinite;
+}
+
+/* Respect users who asked the OS for less motion. */
+@media (prefers-reduced-motion: reduce) {
+  .ai-pulse, .ai-halo { animation: none; }
+}
+
+/* ============================================================
+   WHATSAPP FLOATING BUTTON — left edge
+   ============================================================ */
+@keyframes wa-wiggle {
+  0%, 88%, 100% { transform: rotate(0deg); }
+  90%           { transform: rotate(-11deg); }
+  93%           { transform: rotate(11deg); }
+  96%           { transform: rotate(-7deg); }
+}
+
+.wa-float {
+  animation: wa-wiggle 4.5s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wa-float { animation: none; }
+}
+
+/* ============================================================
+   FAQ ACCORDION — colourful, animated open/close
+   ============================================================ */
+.faq-item {
+  transition: box-shadow 0.35s ease, transform 0.35s ease, border-color 0.35s ease;
+}
+.faq-item:hover {
+  transform: translateY(-2px);
+}
+
+/* The gradient rail on the left of each question lights up when open. */
+.faq-rail {
+  transition: opacity 0.35s ease, transform 0.35s ease;
+}
+.faq-item[data-open='true'] .faq-rail {
+  opacity: 1;
+  transform: scaleY(1);
+}
+.faq-item[data-open='false'] .faq-rail {
+  opacity: 0.45;
+  transform: scaleY(0.6);
+}
+
+/* The plus/cross icon rotates a quarter turn as the answer opens. */
+.faq-chevron {
+  transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.35s ease;
+}
+.faq-item[data-open='true'] .faq-chevron {
+  transform: rotate(135deg);
+}
+
+@keyframes faq-answer-in {
+  0%   { opacity: 0; transform: translateY(-8px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+.faq-answer {
+  animation: faq-answer-in 0.35s ease-out both;
 }

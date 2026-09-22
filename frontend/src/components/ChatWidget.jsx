@@ -266,6 +266,12 @@ export default function ChatWidget() {
           whileTap={{ scale: 0.94 }}
           className="relative grid place-items-center mt-3"
         >
+          {/*
+            The launcher breathes on its own (auto zoom in / out) so a first-time
+            visitor notices the assistant without being interrupted. The halo ring
+            makes the zoom read as a soft "ping". Both stop once the chat is open,
+            because the open panel is already the focal point.
+          */}
           <button
             onClick={toggleOpen}
             title={open ? 'Close chat' : 'Chat with my AI assistant'}
@@ -274,8 +280,10 @@ export default function ChatWidget() {
                 ? 'Close chat'
                 : 'Ask anything about me — chat with my AI assistant, by typing or by voice'
             }
-            className="relative w-16 h-16 rounded-full bg-linear-to-br from-primary to-secondary text-white flex items-center justify-center shadow-lg shadow-primary/40"
+            className={`relative w-16 h-16 rounded-full bg-linear-to-br from-primary to-secondary text-white flex items-center justify-center shadow-lg shadow-primary/40 ${open ? '' : 'ai-pulse'}`}
           >
+            {/* Expanding halo — sits behind the button, behind the content. */}
+            {!open && <span aria-hidden="true" className="ai-halo" />}
             {open ? (
               <X size={24} />
             ) : (

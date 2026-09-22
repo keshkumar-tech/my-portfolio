@@ -38,7 +38,7 @@ export default function ExperienceAdmin() {
         {!isViewer && (
           <button
             onClick={() => setModal({})}
-            className="flex items-center gap-2 rounded-full px-4 py-2 bg-gradient-to-r from-primary to-secondary text-white text-sm font-bold"
+            className="flex items-center gap-2 btn-primary-vivid accent-a rounded-full px-4 py-2 text-white text-sm font-bold"
           >
             <Plus size={16} /> Add Experience
           </button>
@@ -55,11 +55,11 @@ export default function ExperienceAdmin() {
         {items.map((e) => (
           <div
             key={e.id}
-            className="glass rounded-xl p-5 flex items-start justify-between gap-4"
+            className="panel-vivid accent-a glass rounded-xl p-5 flex items-start justify-between gap-4"
           >
             <div className="min-w-0">
               <p className="text-xs font-mono uppercase tracking-widest text-accent mb-1">
-                {e.start_date} — {e.is_current ? "Present" : e.end_date}
+                {e.start_date} — {e.is_current ? "Present" : (e.end_date || "—")}
               </p>
               <h3 className="text-lg font-bold">{e.role}</h3>
               <p className="text-light/80 font-medium">{e.company}</p>
@@ -69,14 +69,14 @@ export default function ExperienceAdmin() {
               <div className="flex items-center gap-3 shrink-0">
                 <button
                   onClick={() => setModal(e)}
-                  className="text-light/50 hover:text-accent"
+                  className="icon-action text-light/50"
                   title="Edit"
                 >
                   <Pencil size={16} />
                 </button>
                 <button
                   onClick={() => remove(e.id)}
-                  className="text-light/50 hover:text-red-400"
+                  className="icon-action icon-action-danger text-light/50"
                   title="Delete"
                 >
                   <Trash2 size={16} />
@@ -117,11 +117,11 @@ function ExperienceModal({ item, onClose, onSave }) {
   };
 
   const inputClass =
-    "w-full bg-white/5 border-white/10 rounded-lg px-4 py-2.5 outline-none focus:border-accent";
+    "w-full input-vivid bg-white/5 border-white/10 rounded-lg px-4 py-2.5 outline-none focus:border-accent";
 
   return (
-    <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-6">
-      <div className="glass rounded-2xl p-8 max-w-lg w-full relative max-h-[90vh] overflow-y-auto">
+    <div className="scrim-in fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-6">
+      <div className="modal-vivid panel-vivid accent-b glass rounded-2xl p-8 max-w-lg w-full relative max-h-[90vh] overflow-y-auto">
         <button
           onClick={onClose}
           className="absolute top-4 right-4 text-light/70 hover:text-white"
@@ -221,7 +221,7 @@ function ExperienceModal({ item, onClose, onSave }) {
           </div>
           <button
             onClick={handleSave}
-            className="w-full rounded-full py-3 bg-gradient-to-r from-primary to-secondary text-white font-bold mt-2"
+            className="btn-primary-vivid accent-a w-full rounded-full py-3 text-white font-bold mt-2"
           >
             Save Experience
           </button>

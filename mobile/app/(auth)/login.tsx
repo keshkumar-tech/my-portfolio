@@ -85,7 +85,7 @@ export default function LoginScreen() {
           >
             <Ionicons name="code-slash" size={30} color={colors.white} />
           </View>
-          <Text style={[typography.h2, { color: colors.text }]}>
+          <Text style={[typography.h2, { color: colors.accent }]}>
             Welcome Back
           </Text>
           <Text
@@ -98,7 +98,7 @@ export default function LoginScreen() {
           </Text>
         </View>
 
-        <Card style={{ gap: spacing.lg }}>
+        <Card variant="vivid" accentIndex={0} style={{ gap: spacing.lg }}>
           {error ? (
             <View
               style={[

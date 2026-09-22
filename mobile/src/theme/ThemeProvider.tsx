@@ -7,8 +7,16 @@ import React, {
   useMemo,
   useState,
 } from "react";
-import { AppColors, darkColors, lightColors } from "./colors";
-import { radius, shadows, spacing } from "./metrics";
+import {
+  AccentPair,
+  accentAt,
+  AppColors,
+  darkAccents,
+  darkColors,
+  lightAccents,
+  lightColors,
+} from "./colors";
+import { motion, radius, shadows, spacing } from "./metrics";
 import { typography } from "./typography";
 
 export type ThemeMode = "dark" | "light";
@@ -23,6 +31,12 @@ interface ThemeValue {
   radius: typeof radius;
   shadows: typeof shadows;
   typography: typeof typography;
+  /** The active theme's six rotating accent pairs (see colors.ts). */
+  accents: readonly AccentPair[];
+  /** Convenience accessor: `accentAt(3)` -> the 4th accent pair, wrapped. */
+  accentAt: (i: number) => AccentPair;
+  /** Shared animation durations + spring configs. */
+  motion: typeof motion;
 }
 
 const STORAGE_KEY = "theme_mode";
@@ -65,6 +79,9 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       radius,
       shadows,
       typography,
+      accents: mode === "dark" ? darkAccents : lightAccents,
+      accentAt: (i: number) => accentAt(i, mode === "dark"),
+      motion,
     }),
     [mode, toggle, setMode],
   );

@@ -1,6 +1,6 @@
 from django.core.management.base import BaseCommand
 from django.contrib.auth.models import User
-from core.models import Profile, Project, Skill, Experience, SocialLink, Certificate, Resume
+from core.models import Profile, Project, Skill, Experience, SocialLink, Certificate, Resume, FAQ
 import datetime
 
 
@@ -79,8 +79,17 @@ class Command(BaseCommand):
                 ('IPL QR Code System', 'Configured QR-code-based workflow solutions with backend and database integration for seamless event tracking.', 'in_progress', 'Node.js, MySQL, REST API'),
                 ('Vartulz Technologies Website', 'Maintained and optimized corporate website performance using modern web technologies.', 'active', 'React, Tailwind, SEO'),
             ]
-            for i, (title, desc, status, tech) in enumerate(projects):
-                Project.objects.create(title=title, description=desc, status=status, tech_stack=tech, order=i)
+            # Every seeded entry above is a website; add one mobile app so the
+            # "App Projects" tab is not empty on a fresh database.
+            projects = [(t, d, s, tech, 'web') for (t, d, s, tech) in projects]
+            projects.append((
+                'Portfolio Mobile App',
+                'Cross-platform React Native companion app for this portfolio — projects, skills and admin CRUD on the go.',
+                'in_progress', 'React Native, Expo, TypeScript', 'app',
+            ))
+            for i, (title, desc, status, tech, project_type) in enumerate(projects):
+                Project.objects.create(title=title, description=desc, status=status,
+                                       tech_stack=tech, project_type=project_type, order=i)
             self.stdout.write(self.style.SUCCESS('Seeded real projects'))
 
         # --- Links ---
@@ -99,6 +108,47 @@ class Command(BaseCommand):
                     resume = Resume(title='Kesh Kumar - Resume', is_primary=True)
                     resume.file.save('Kesh_Resume.pdf', File(f), save=True)
                 self.stdout.write(self.style.SUCCESS('Seeded resume file'))
+
+        # --- FAQs (10 starter questions shown on the home page) ---
+        if not FAQ.objects.exists():
+            faqs = [
+                ('What services do you offer?',
+                 'I build complete web products end to end — responsive frontends in React, '
+                 'REST APIs and business logic in Django/Node.js, database design, third-party '
+                 'integrations, deployment and ongoing maintenance.'),
+                ('What technologies do you work with?',
+                 'On the frontend: React, JavaScript/TypeScript, Tailwind CSS and Angular. On '
+                 'the backend: Django, Django REST Framework, Node.js and PHP. Databases: '
+                 'MySQL, PostgreSQL and SQLite. I also use Git, Docker and Python tooling day to day.'),
+                ('Do you build mobile apps as well?',
+                 'Yes. Alongside websites I build cross-platform mobile apps with React Native and '
+                 'Expo, sharing patterns and components with the web version wherever it makes sense.'),
+                ('How long does a typical project take?',
+                 'A focused landing page or portfolio takes about 1-2 weeks. A full web application '
+                 'with authentication, dashboards and an admin panel usually runs 4-8 weeks, depending '
+                 'on scope. You get a clear timeline before we start.'),
+                ('How much does a project cost?',
+                 'Pricing depends on scope, features and timeline. After a short discovery call I send '
+                 'a fixed quote broken down by milestone, so there are no surprise costs later.'),
+                ('Can you work with my existing codebase?',
+                 'Absolutely. I regularly join existing projects, read through the current architecture, '
+                 'and then add features or fix issues without rewriting what already works.'),
+                ('Do you provide support after launch?',
+                 'Yes. Every project includes a post-launch support window for bug fixes, and I offer '
+                 'ongoing maintenance plans for updates, monitoring and new features.'),
+                ('Will my website be responsive and SEO friendly?',
+                 'Every build is mobile-first and tested across screen sizes. I also follow SEO best '
+                 'practices — semantic markup, fast load times, meta tags, and sitemaps where relevant.'),
+                ('How do we get started?',
+                 'Send me a message through the contact form or WhatsApp with a short description of '
+                 'what you need. I reply within a day and we can arrange a call to go over the details.'),
+                ('What do you need from me to begin?',
+                 'A clear idea of the goal, any reference designs or sites you like, and your content '
+                 '(text, images, logo). If you do not have all of it yet, we can shape it together.'),
+            ]
+            for i, (q, a) in enumerate(faqs):
+                FAQ.objects.create(question=q, answer=a, order=i)
+            self.stdout.write(self.style.SUCCESS('Seeded 10 FAQs'))
 
         # --- Certificates ---
         if not Certificate.objects.exists():

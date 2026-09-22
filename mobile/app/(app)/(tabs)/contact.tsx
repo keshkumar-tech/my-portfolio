@@ -9,7 +9,7 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { linksApi, profileApi } from "../../../src/api";
+import { contactApi, linksApi, profileApi } from "../../../src/api";
 import { useAsync } from "../../../src/hooks/useAsync";
 import { useSiteContent } from "../../../src/hooks/useSiteContent";
 import { useToast } from "../../../src/context/ToastProvider";
@@ -43,11 +43,15 @@ const CONTACT_DEFAULTS = {
 export default function ContactScreen() {
   const { colors, spacing, typography, radius } = useTheme();
   const insets = useSafeAreaInsets();
+
+  // Matches the website's floating WhatsApp shortcut — same number.
+  const WHATSAPP_NUMBER = "919569648077";
   const toast = useToast();
   const content = useSiteContent("contact", CONTACT_DEFAULTS);
 
-  const [form, setForm] = useState({ name: "", email: "", message: "" });
+  const [form, setForm] = useState({ name: "", phone: "", message: "" });
   const [errors, setErrors] = useState<Record<string, string | null>>({});
+  const [sending, setSending] = useState(false);
 
   const load = useCallback(async () => {
     const [profileRows, links] = await Promise.all([
@@ -65,19 +69,43 @@ export default function ContactScreen() {
   const profile = data?.profile ?? null;
   const links = data?.links ?? [];
 
-  const submit = () => {
+  const submit = async () => {
     const nextErrors: Record<string, string | null> = {};
     if (!form.name.trim()) nextErrors.name = "Please enter your name.";
-    if (!form.email.trim()) nextErrors.email = "Please enter your email.";
-    else if (!/^\S+@\S+\.\S+$/.test(form.email.trim()))
-      nextErrors.email = "Please enter a valid email address.";
+    if (!form.phone.trim())
+      nextErrors.phone = "Please enter your WhatsApp number.";
+    else if (form.phone.replace(/[^0-9]/g, "").length < 10)
+      nextErrors.phone = "Please enter a valid phone number.";
     if (!form.message.trim()) nextErrors.message = "Please write a message.";
 
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
 
-    // The website shows the same informational message (no backend endpoint).
-    toast.success("Message ready to send — connect this form to an email API.");
+    setSending(true);
+    try {
+      // The backend stores the message and mirrors it to WhatsApp, so the
+      // owner is notified on their phone exactly like the website form.
+      const result = await contactApi.send({
+        name: form.name.trim(),
+        phone: form.phone.trim(),
+        message: form.message.trim(),
+      });
+      toast.success(result.detail || "Thanks! Your message has been received.");
+      setForm({ name: "", phone: "", message: "" });
+
+      // If WhatsApp delivery was not configured server-side, offer the direct
+      // wa.me route so the message still reaches the owner.
+      if (!result.whatsapp_sent && result.whatsapp_link) {
+        Linking.openURL(result.whatsapp_link).catch(() => {});
+      }
+    } catch (err) {
+      // `http` already converts failures into an ApiError carrying a
+      // display-ready message, so there is nothing to unpack here.
+      const detail = err instanceof Error ? err.message : "";
+      toast.error(detail || "Could not send your message. Please try WhatsApp.");
+    } finally {
+      setSending(false);
+    }
   };
 
   if (loading && !loaded) {
@@ -128,7 +156,7 @@ export default function ContactScreen() {
       <SectionTitle title={content.heading} subtitle={content.subheading} />
 
       {/* Contact details — tap to call / email (native improvement) */}
-      <Card style={{ gap: spacing.md }}>
+      <Card variant="vivid" accentIndex={0} style={{ gap: spacing.md }}>
         <ContactRow
           icon="mail-outline"
           label={email}
@@ -201,7 +229,7 @@ export default function ContactScreen() {
       ) : null}
 
       {/* Message form — same three fields as the website */}
-      <Card style={{ gap: spacing.lg }}>
+      <Card variant="vivid" accentIndex={1} style={{ gap: spacing.lg }}>
         <Text style={[typography.h4, { color: colors.text }]}>
           Send a message
         </Text>
@@ -214,14 +242,16 @@ export default function ContactScreen() {
           error={errors.name}
           required
         />
+        {/* Phone, not email — the enquiry is answered on WhatsApp, so the
+            visitor's number is what actually lets the owner reply. */}
         <Input
-          label="Your Email"
-          placeholder="jane@example.com"
-          value={form.email}
-          onChangeText={(t) => setForm((f) => ({ ...f, email: t }))}
-          keyboardType="email-address"
+          label="Your WhatsApp Number"
+          placeholder="+91 98765 43210"
+          value={form.phone}
+          onChangeText={(t) => setForm((f) => ({ ...f, phone: t }))}
+          keyboardType="phone-pad"
           autoCapitalize="none"
-          error={errors.email}
+          error={errors.phone}
           required
         />
         <TextArea
@@ -234,11 +264,36 @@ export default function ContactScreen() {
         />
 
         <Button
-          label="Send Message"
+          label={sending ? "Sending..." : "Send Message"}
           onPress={submit}
+          loading={sending}
           fullWidth
           icon="send-outline"
         />
+
+        {/* Direct WhatsApp route — same shortcut as the website. */}
+        <Pressable
+          onPress={() =>
+            Linking.openURL(
+              `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(
+                "Hi Kesh! I'd like to talk about a project.",
+              )}`,
+            ).catch(() => {})
+          }
+          accessibilityRole="link"
+          style={({ pressed }) => [
+            styles.waBtn,
+            {
+              borderRadius: radius.lg,
+              opacity: pressed ? 0.85 : 1,
+            },
+          ]}
+        >
+          <Ionicons name="logo-whatsapp" size={19} color="#fff" />
+          <Text style={[typography.bodySm, { color: "#fff", fontWeight: "600" }]}>
+            Chat on WhatsApp
+          </Text>
+        </Pressable>
       </Card>
     </ScrollView>
   );
@@ -277,6 +332,15 @@ function ContactRow({
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  waBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 10,
+    paddingVertical: 13,
+    backgroundColor: "#25D366",
+    marginTop: 12,
+  },
   contactRow: { flexDirection: "row", alignItems: "center", gap: 12 },
   linkWrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   socialChip: {

@@ -118,10 +118,10 @@ export default function AchievementsScreen() {
             />
           </View>
         }
-        renderItem={({ item }) => {
+        renderItem={({ item, index }) => {
           const uri = mediaUrl(item.image);
           return (
-            <Card padded={false} style={{ overflow: "hidden" }}>
+            <Card variant="vivid" accentIndex={index} padded={false}>
               {uri ? (
                 <Pressable onPress={() => setPreview(item)}>
                   <Image

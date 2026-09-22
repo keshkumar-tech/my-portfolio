@@ -558,7 +558,7 @@ export default function AdminNotes() {
               </Card>
             </Pressable>
           ) : (
-            <Card style={{ gap: spacing.sm }}>
+            <Card variant="vivid" accentIndex={0} style={{ gap: spacing.sm }}>
               <View style={styles.rowBetween}>
                 <View
                   style={{

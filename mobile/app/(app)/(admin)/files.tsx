@@ -243,7 +243,7 @@ export default function AdminAllFiles() {
         <Pagination page={page} totalPages={totalPages} onChange={setPage} />
       }
       renderItem={({ item }) => (
-        <Card style={{ gap: spacing.sm }}>
+        <Card variant="vivid" accentIndex={0} style={{ gap: spacing.sm }}>
           <View style={styles.rowBetween}>
             <View
               style={{
@@ -404,7 +404,7 @@ function ProjectFilesView({
           accessibilityLabel={`Open ${item.filename} in the Code Viewer`}
           style={({ pressed }) => [{ opacity: pressed ? 0.75 : 1 }]}
         >
-          <Card style={{ flexDirection: "row", alignItems: "center", gap: spacing.md }}>
+          <Card variant="vivid" accentIndex={1} style={{ flexDirection: "row", alignItems: "center", gap: spacing.md }}>
             <View
               style={[
                 styles.iconWrap,

@@ -42,6 +42,7 @@ export default function Certificates() {
     load();
   };
   const remove = async (id) => {
+    if (!window.confirm("Delete this certificate? This cannot be undone.")) return;
     await api.delete(`/certificates/${id}/`);
     load();
   };
@@ -57,7 +58,7 @@ export default function Certificates() {
         {!isViewer && (
           <button
             onClick={() => setModal({})}
-            className="flex items-center gap-2 rounded-full px-4 py-2 bg-gradient-to-r from-primary to-secondary text-white text-sm font-bold"
+            className="flex items-center gap-2 btn-primary-vivid accent-a rounded-full px-4 py-2 text-white text-sm font-bold"
           >
             <Plus size={16} /> Add Certificate
           </button>
@@ -66,7 +67,7 @@ export default function Certificates() {
 
       <div className="grid md:grid-cols-3 gap-5">
         {items.map((c) => (
-          <div key={c.id} className="glass rounded-2xl overflow-hidden">
+          <div key={c.id} className="panel-vivid accent-a glass rounded-2xl overflow-hidden">
             <div className="h-36 bg-white/5 overflow-hidden">
               {c.image && (
                 <img
@@ -86,13 +87,13 @@ export default function Certificates() {
                 <div className="flex items-center gap-3 mt-3">
                   <button
                     onClick={() => setModal(c)}
-                    className="text-light/50 hover:text-accent"
+                    className="icon-action text-light/50"
                   >
                     <Pencil size={16} />
                   </button>
                   <button
                     onClick={() => remove(c.id)}
-                    className="text-light/50 hover:text-red-400"
+                    className="icon-action icon-action-danger text-light/50"
                   >
                     <Trash2 size={16} />
                   </button>
@@ -130,8 +131,8 @@ function CertModal({ cert, onClose, onSave, imgUrl }) {
   });
 
   return (
-    <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-6">
-      <div className="glass rounded-2xl p-8 max-w-md w-full relative max-h-[90vh] overflow-y-auto">
+    <div className="scrim-in fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-6">
+      <div className="modal-vivid panel-vivid accent-b glass rounded-2xl p-8 max-w-md w-full relative max-h-[90vh] overflow-y-auto">
         <button onClick={onClose} className="absolute top-4 right-4">
           <X />
         </button>
@@ -174,7 +175,7 @@ function CertModal({ cert, onClose, onSave, imgUrl }) {
               type="file"
               accept="image/*,.pdf"
               onChange={(e) => setForm({ ...form, image: e.target.files[0] })}
-              className="w-full text-sm"
+              className="input-vivid w-full text-sm"
             />
             <p className="text-[11px] text-muted font-mono mt-1">
               PDF is auto-converted to an image on save.
@@ -182,7 +183,7 @@ function CertModal({ cert, onClose, onSave, imgUrl }) {
           </div>
           <button
             onClick={() => onSave(form, cert.id)}
-            className="w-full rounded-full py-3 bg-gradient-to-r from-primary to-secondary text-white font-bold"
+            className="btn-primary-vivid accent-a w-full rounded-full py-3 text-white font-bold"
           >
             Save
           </button>

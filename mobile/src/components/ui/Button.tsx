@@ -1,6 +1,7 @@
-import React from "react";
+import React, { useRef } from "react";
 import {
   ActivityIndicator,
+  Animated,
   Pressable,
   PressableProps,
   StyleProp,
@@ -87,12 +88,39 @@ export function Button({
 
   const isDisabled = disabled || loading;
 
+  // Spring press-scale — a small, dependency-free motion cue that the button
+  // was pressed. Purely visual; `onPress` handling is untouched.
+  const scale = useRef(new Animated.Value(1)).current;
+  const pressIn = () =>
+    Animated.spring(scale, {
+      toValue: 0.96,
+      friction: 7,
+      tension: 90,
+      useNativeDriver: true,
+    }).start();
+  const pressOut = () =>
+    Animated.spring(scale, {
+      toValue: 1,
+      friction: 6,
+      tension: 70,
+      useNativeDriver: true,
+    }).start();
+
   return (
+    <Animated.View style={{ transform: [{ scale }], width: fullWidth ? "100%" : undefined }}>
     <Pressable
       {...rest}
       accessibilityRole="button"
       accessibilityState={{ disabled: !!isDisabled, busy: loading }}
       disabled={isDisabled}
+      onPressIn={(e) => {
+        if (!isDisabled) pressIn();
+        rest.onPressIn?.(e);
+      }}
+      onPressOut={(e) => {
+        if (!isDisabled) pressOut();
+        rest.onPressOut?.(e);
+      }}
       style={({ pressed }) => [
         styles.base,
         {
@@ -157,6 +185,7 @@ export function Button({
         </View>
       )}
     </Pressable>
+    </Animated.View>
   );
 }
 

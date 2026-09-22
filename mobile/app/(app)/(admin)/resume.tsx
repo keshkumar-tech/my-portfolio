@@ -179,7 +179,7 @@ export default function AdminResume() {
           )
         }
         renderItem={(item) => (
-          <Card style={{ gap: spacing.sm }}>
+          <Card variant="vivid" accentIndex={0} style={{ gap: spacing.sm }}>
             <View style={styles.rowBetween}>
               <Text
                 style={[typography.bodyStrong, { color: colors.text, flex: 1 }]}

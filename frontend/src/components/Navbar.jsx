@@ -27,7 +27,7 @@ export default function Navbar() {
   return (
     <nav className={`fixed top-0 left-0 right-0 z-50 transition-all ${scrolled ? 'glass shadow-lg' : 'bg-transparent'}`}>
       <div className="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
-        <Link to="/" className="font-heading font-extrabold text-xl gradient-text">Portfolio</Link>
+        <Link to="/" className="font-heading font-extrabold text-xl gradient-text-animated">Portfolio</Link>
 
         <div className="hidden md:flex items-center gap-8">
           {links.map((l) => (
@@ -35,16 +35,17 @@ export default function Navbar() {
               key={l.to}
               to={l.to}
               className={({ isActive }) =>
-                `text-sm font-medium transition-colors ${isActive ? 'text-accent' : 'text-light/80 hover:text-accent'}`
+                `group relative text-sm font-medium transition-all duration-300 hover:-translate-y-0.5 ${isActive ? 'text-accent' : 'text-light/80 hover:text-accent'}`
               }
             >
               {l.label}
+              <span className="headline-bar absolute -bottom-1.5 left-0 !h-[2px] !w-full origin-left scale-x-0 transition-transform duration-300 group-hover:scale-x-100" />
             </NavLink>
           ))}
           <ThemeToggle />
           <Link
             to="/login"
-            className="flex items-center gap-2 pill-btn rounded-full px-5 py-2 bg-gradient-to-r from-primary to-secondary text-white text-sm font-bold shadow-lg hover:scale-105 active:scale-95 transition-transform"
+            className="btn-vivid flex items-center gap-2 pill-btn rounded-full px-5 py-2 bg-gradient-to-r from-primary to-secondary text-white text-sm font-bold shadow-lg hover:scale-105 active:scale-95 transition-transform"
           >
             <LogIn size={16} /> Login
           </Link>

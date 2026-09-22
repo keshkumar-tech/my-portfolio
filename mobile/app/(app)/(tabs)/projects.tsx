@@ -31,7 +31,7 @@ import {
   statusTone,
 } from "../../../src/components/ui";
 import type { FilterField } from "../../../src/components/ui/FilterSheet";
-import type { Project, ProjectStatus } from "../../../src/types";
+import type { Project, ProjectStatus, ProjectType } from "../../../src/types";
 
 const PROJECTS_DEFAULTS = {
   heading: "Projects",
@@ -39,6 +39,9 @@ const PROJECTS_DEFAULTS = {
 };
 
 type StatusFilter = "all" | ProjectStatus;
+type TypeFilter = "all" | ProjectType;
+
+const typeLabel = (t: ProjectType) => (t === "app" ? "App" : "Web");
 
 /**
  * Projects page — mobile equivalent of `/projects`.
@@ -54,6 +57,7 @@ export default function ProjectsScreen() {
 
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<StatusFilter>("all");
+  const [typeFilter, setTypeFilter] = useState<TypeFilter>("all");
   const [showFilters, setShowFilters] = useState(false);
   const [selected, setSelected] = useState<Project | null>(null);
 
@@ -69,6 +73,9 @@ export default function ProjectsScreen() {
   const visible = useMemo(() => {
     const q = debouncedQuery.trim().toLowerCase();
     return projects.filter((p) => {
+      const pType = p.project_type ?? "web";
+      const matchType = typeFilter === "all" || pType === typeFilter;
+      if (!matchType) return false;
       const matchStatus = status === "all" || p.status === status;
       if (!matchStatus) return false;
       if (!q) return true;
@@ -78,12 +85,21 @@ export default function ProjectsScreen() {
         (p.tech_stack || "").toLowerCase().includes(q)
       );
     });
-  }, [projects, status, debouncedQuery]);
+  }, [projects, status, typeFilter, debouncedQuery]);
 
-  const activeFilterCount = status === "all" ? 0 : 1;
+  const activeFilterCount = (status === "all" ? 0 : 1) + (typeFilter === "all" ? 0 : 1);
 
   const filterFields: FilterField[] = useMemo(
     () => [
+      {
+        key: "project_type",
+        label: "Project type",
+        type: "options",
+        options: [
+          { label: "Web Projects", value: "web" },
+          { label: "App Projects", value: "app" },
+        ],
+      },
       {
         key: "status",
         label: "Status",
@@ -99,13 +115,13 @@ export default function ProjectsScreen() {
   );
 
   const renderItem = useCallback(
-    ({ item }: { item: Project }) => (
+    ({ item, index }: { item: Project; index: number }) => (
       <Pressable
         onPress={() => setSelected(item)}
         accessibilityRole="button"
         accessibilityLabel={`Open ${item.title}`}
       >
-        <Card padded={false} style={{ overflow: "hidden" }}>
+        <Card variant="vivid" accentIndex={index} padded={false}>
           {mediaUrl(item.thumbnail) ? (
             <Image
               source={{ uri: mediaUrl(item.thumbnail)! }}
@@ -119,6 +135,10 @@ export default function ProjectsScreen() {
               <Badge
                 label={statusLabel(item.status)}
                 tone={statusTone(item.status)}
+              />
+              <Badge
+                label={typeLabel(item.project_type ?? "web")}
+                tone={(item.project_type ?? "web") === "app" ? "success" : "brand"}
               />
               {item.zip_file ? <Badge label="ZIP" tone="brand" /> : null}
             </View>
@@ -280,9 +300,10 @@ export default function ProjectsScreen() {
             onAction={
               projects.length > 0
                 ? () => {
-                    setQuery("");
-                    setStatus("all");
-                  }
+                      setQuery("");
+                      setStatus("all");
+                      setTypeFilter("all");
+                    }
                 : undefined
             }
           />
@@ -301,10 +322,14 @@ export default function ProjectsScreen() {
         visible={showFilters}
         onClose={() => setShowFilters(false)}
         fields={filterFields}
-        values={{ status: status === "all" ? null : status }}
-        onApply={(values) =>
-          setStatus((values.status as StatusFilter) ?? "all")
-        }
+        values={{
+          status: status === "all" ? null : status,
+          project_type: typeFilter === "all" ? null : typeFilter,
+        }}
+        onApply={(values) => {
+          setStatus((values.status as StatusFilter) ?? "all");
+          setTypeFilter((values.project_type as TypeFilter) ?? "all");
+        }}
       />
 
       {/* Project detail — replaces the web's project detail modal/page */}
@@ -320,6 +345,10 @@ export default function ProjectsScreen() {
               <Badge
                 label={statusLabel(selected.status)}
                 tone={statusTone(selected.status)}
+              />
+              <Badge
+                label={typeLabel(selected.project_type ?? "web")}
+                tone={(selected.project_type ?? "web") === "app" ? "success" : "brand"}
               />
               <Text style={[typography.monoXs, { color: colors.muted }]}>
                 Created {selected.created_at?.slice(0, 10)}
