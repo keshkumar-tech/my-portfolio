@@ -40,6 +40,10 @@ backend/media/
 /static/
 backend/staticfiles/
 
+# Local database dumps (contain real user data / password hashes)
+data_backup.json
+*.dump.json
+
 # Uploaded / user media (private: documents, resumes, notes, etc.)
 media/
 
