@@ -19,3 +19,7 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 .mypy_cache/
+
+# NOTE: do NOT ignore `api/` here. Vercel's Python builder discovers the
+# serverless entry point (api/index.py, declared in the `functions` block of
+# vercel.json) from this directory, so it must be uploaded with the build.
