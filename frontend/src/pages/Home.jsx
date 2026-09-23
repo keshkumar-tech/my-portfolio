@@ -71,7 +71,10 @@ export default function Home() {
   const avatarUrl = profile?.avatar
     ? (profile.avatar.startsWith('http') ? profile.avatar : `${API_BASE.replace('/api', '')}${profile.avatar}`)
     : null;
-  const primaryResume = resumes.find((r) => r.is_primary) || resumes[0];
+  // Defensive: a non-array here (e.g. an HTML error document) used to throw on
+  // `.find` and blank the whole page. `Array.isArray` keeps the render alive.
+  const resumeList = Array.isArray(resumes) ? resumes : [];
+  const primaryResume = resumeList.find((r) => r.is_primary) || resumeList[0];
   const resumeUrl = primaryResume
     ? (primaryResume.file.startsWith('http') ? primaryResume.file : `${API_BASE.replace('/api', '')}${primaryResume.file}`)
     : null;

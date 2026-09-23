@@ -22,8 +22,43 @@ api.interceptors.request.use((config) => {
 
 let refreshPromise = null;
 
+/**
+ * Guards against the API being answered by something that is NOT the API.
+ *
+ * When the Django backend is not reachable at `/api` in production, Vercel's
+ * SPA rewrite (`/(.*)` -> `/index.html`) answers those requests with the
+ * frontend's OWN HTML, and it arrives as HTTP 200. Without this check the
+ * components receive a string where they expect an array or an object, and the
+ * first `.find` / `.forEach` / `.slice` on it throws `TypeError` — which
+ * unmounts the entire React tree and leaves a blank page.
+ *
+ * Rejecting here turns that silent, fatal corruption into an ordinary rejected
+ * promise, which every call site already handles with `.catch(() => {})`.
+ * The component then simply keeps rendering its defaults.
+ */
+function looksLikeApiData(data, contentType) {
+  if (contentType && !contentType.includes('application/json')) return false;
+  if (data === null || data === undefined) return false;
+  if (typeof data !== 'object') return false;
+  // An SPA fallback is always an HTML document; a real API never returns one.
+  if (typeof data === 'string' && /^\s*<(!doctype|html)/i.test(data)) return false;
+  return true;
+}
+
 api.interceptors.response.use(
-  (res) => res,
+  (res) => {
+    if (!looksLikeApiData(res.data, res.headers?.['content-type'])) {
+      const err = new Error(
+        `Expected JSON from ${res.config?.url} but received ` +
+          `${res.headers?.['content-type'] || 'unknown content type'}. ` +
+          'The API is probably not reachable at this URL.',
+      );
+      err.response = res;
+      err.code = 'ERR_API_NOT_JSON';
+      return Promise.reject(err);
+    }
+    return res;
+  },
   async (error) => {
     const original = error.config;
     if (error.response?.status === 401 && original && !original._retry) {
