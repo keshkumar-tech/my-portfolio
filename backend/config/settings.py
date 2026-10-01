@@ -158,7 +158,14 @@ STORAGES = {
         'BACKEND': 'django.core.files.storage.FileSystemStorage',
     },
     'staticfiles': {
-        'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage',
+        # NOTE: ManifestStaticFilesStorage hashes filenames and needs a
+        # `staticfiles.json` manifest to resolve them. On Vercel the manifest
+        # was not surviving into the function bundle, so every admin page
+        # crashed with "Missing staticfiles manifest entry for
+        # 'admin/css/base.css'". CompressedStaticFilesStorage still gzips the
+        # assets (the useful half) but resolves them by their plain names, so
+        # it needs no manifest and works in the serverless bundle.
+        'BACKEND': 'whitenoise.storage.CompressedStaticFilesStorage',
     },
 }
 
