@@ -1,9 +1,14 @@
 """
 Vercel Python serverless entry point for the Django backend.
 
-Vercel's Python runtime looks for a WSGI callable named `app` in this file.
-`config.wsgi:application` is the real Django app; we just re-export it, and make
-sure the project root is importable no matter which directory Vercel runs from.
+Vercel's Python runtime discovers Python entrypoints by filename - `index.py`
+is one of the recognised names - and loads the top-level WSGI callable from it.
+For **Django**, that callable must be named `application` (not `app`, which is
+reserved for ASGI frameworks such as FastAPI/Flask).
+
+`config.wsgi:application` is the real Django app; we re-export it under the
+name Vercel looks for, and make sure the project root is importable no matter
+which directory Vercel runs from.
 
 Deploy this `backend/` folder as its OWN Vercel project (root directory =
 backend/) — that is the supported way to host the API separately from the React
@@ -38,8 +43,11 @@ os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
 
 from config.wsgi import application  # noqa: E402
 
-# Vercel's Python builder discovers this name.
+# Vercel's Python runtime treats the top-level name `application` as the WSGI
+# callable for Django projects. `app` is used by ASGI frameworks (FastAPI/Flask)
+# and must NOT be the only exported name here - Vercel resolves Django via
+# `application`, so this name is load-bearing.
+#
+# `app` and `handler` are kept as harmless aliases for older runtime versions.
 app = application
-
-# Some Vercel Python runtime versions look for `handler` instead of `app`.
 handler = application
