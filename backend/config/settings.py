@@ -150,9 +150,14 @@ STATIC_URL = 'static/'
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 
-# WhiteNoise: collect static files into STATIC_ROOT and serve the compressed,
-# hashed bundles from the serverless function in production.
-STATIC_ROOT = BASE_DIR / 'staticfiles'
+# WhiteNoise: collect static files into STATIC_ROOT and serve the compressed
+# bundles from the serverless function in production.
+#
+# On Vercel the build-time `staticfiles/` folder does not survive into the
+# function bundle, so api/index.py exports DJANGO_STATIC_ROOT=/tmp/staticfiles
+# (the only writable path) and runs collectstatic once per cold start there.
+# Locally the env var is unset, so this stays the normal repo-local folder.
+STATIC_ROOT = Path(os.environ.get('DJANGO_STATIC_ROOT', BASE_DIR / 'staticfiles'))
 STORAGES = {
     'default': {
         'BACKEND': 'django.core.files.storage.FileSystemStorage',

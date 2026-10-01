@@ -32,12 +32,3 @@ urlpatterns = [
 
 if settings.DEBUG:
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
-
-# In production WhiteNoise serves STATIC_ROOT (admin CSS/JS) from the serverless
-# function. It only does that when it can find `STATIC_ROOT` on disk; because
-# the folder is produced by `collectstatic` during the Vercel build we explicitly
-# point WhiteNoise at it so `/static/...` resolves instead of 404ing.
-if not settings.DEBUG:
-    urlpatterns += static(
-        settings.STATIC_URL, document_root=settings.STATIC_ROOT
-    )

@@ -41,7 +41,43 @@ else:
 
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
 
+# ---------------------------------------------------------------------------
+# Static files inside the function bundle.
+#
+# `collectstatic` runs during the Vercel *build*, but the build container and the
+# function container are separate: the generated `staticfiles/` folder does not
+# travel into the deployed function, so WhiteNoise warns "No directory at:
+# /var/task/staticfiles/" and every /static/ URL 404s (breaking the admin CSS).
+#
+# Fix: point DJANGO_STATIC_ROOT at /tmp (the only writable path in a Vercel
+# Python function) *before* Django reads settings, then let WhiteNoise serve it.
+# The folder is populated once per cold start below.
+# ---------------------------------------------------------------------------
+_STATIC_ROOT = "/tmp/staticfiles"
+os.environ.setdefault("DJANGO_STATIC_ROOT", _STATIC_ROOT)
+
+
+def _collectstatic_into_tmp() -> None:
+    """Populate the writable static dir once per function instance."""
+    import django
+
+    django.setup()
+    from django.core.management import call_command
+
+    if not os.path.isdir(_STATIC_ROOT):
+        os.makedirs(_STATIC_ROOT, exist_ok=True)
+    try:
+        call_command("collectstatic", interactive=False, verbosity=0)
+    except Exception:  # noqa: BLE001 - a static hiccup must not kill the API
+        pass
+
+
 from config.wsgi import application  # noqa: E402
+
+try:
+    _collectstatic_into_tmp()
+except Exception:  # noqa: BLE001
+    pass
 
 # Vercel's Python runtime treats the top-level name `application` as the WSGI
 # callable for Django projects. `app` is used by ASGI frameworks (FastAPI/Flask)
