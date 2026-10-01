@@ -56,28 +56,23 @@ os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
 _STATIC_ROOT = "/tmp/staticfiles"
 os.environ.setdefault("DJANGO_STATIC_ROOT", _STATIC_ROOT)
 
+# Populate the static dir BEFORE `config.wsgi` builds the app, because WhiteNoise
+# checks that the directory exists when its middleware is instantiated (inside
+# the WSGI app). Collecting afterwards is too late - the middleware has already
+# decided there is nothing to serve and every /static/ request 404s.
+import django  # noqa: E402
 
-def _collectstatic_into_tmp() -> None:
-    """Populate the writable static dir once per function instance."""
-    import django
+django.setup()
+os.makedirs(_STATIC_ROOT, exist_ok=True)
+from django.core.management import call_command  # noqa: E402
 
-    django.setup()
-    from django.core.management import call_command
-
-    if not os.path.isdir(_STATIC_ROOT):
-        os.makedirs(_STATIC_ROOT, exist_ok=True)
-    try:
-        call_command("collectstatic", interactive=False, verbosity=0)
-    except Exception:  # noqa: BLE001 - a static hiccup must not kill the API
-        pass
+try:
+    call_command("collectstatic", interactive=False, verbosity=0)
+except Exception:  # noqa: BLE001 - a static hiccup must not kill the API
+    pass
 
 
 from config.wsgi import application  # noqa: E402
-
-try:
-    _collectstatic_into_tmp()
-except Exception:  # noqa: BLE001
-    pass
 
 # Vercel's Python runtime treats the top-level name `application` as the WSGI
 # callable for Django projects. `app` is used by ASGI frameworks (FastAPI/Flask)
