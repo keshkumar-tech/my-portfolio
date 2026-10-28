@@ -3,7 +3,7 @@ from django.conf import settings
 from django.contrib.auth.models import User
 from .models import (
     Profile, Project, ProjectFolder, ProjectFile, Certificate, Resume,
-    NoteFolder, Note, SocialLink, Experience, Skill, SiteContent,
+    NoteFolder, Note, SocialLink, Experience, Education, Skill, SiteContent,
     PersonalDocument, FAQ, ContactMessage
 )
 
@@ -139,13 +139,34 @@ class PersonalDocumentSerializer(serializers.ModelSerializer):
 
 
 class NoteSerializer(serializers.ModelSerializer):
+    # The Development Notes page loads the list only to build a file tree: it
+    # needs the title, folder and the `file` URL (the editor fetches the body
+    # from that URL on demand - see openFile() in Notes.jsx). Inlining `content`
+    # for 40k notes bloated the response to ~4 MB of pure duplication, so it is
+    # dropped from `list` only. `retrieve` keeps the full record.
+    _LIST_EXCLUDED = ('content',)
+
     class Meta:
         model = Note
         fields = '__all__'
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        view = self.context.get('view')
+        if view is not None and getattr(view, 'action', None) == 'list':
+            for field_name in self._LIST_EXCLUDED:
+                self.fields.pop(field_name, None)
+
 
 class NoteFolderSerializer(serializers.ModelSerializer):
-    notes = NoteSerializer(many=True, read_only=True)
+    # NOTE: the nested `notes` list was removed on purpose. The Development Notes
+    # page fetches folders and notes as two independent lists (`/note-folders/`
+    # and `/notes/`) and builds the tree client-side, so embedding every note in
+    # every folder only duplicated the payload. With 9k folders and 40k notes it
+    # also made `GET /api/note-folders/` effectively hang: Django issued one
+    # query per folder (no prefetch) and serialized the whole note set each time.
+    # `note_count` gives the UI the same information for free via an annotation.
+    note_count = serializers.IntegerField(read_only=True)
 
     class Meta:
         model = NoteFolder
@@ -161,6 +182,16 @@ class SocialLinkSerializer(serializers.ModelSerializer):
 class ExperienceSerializer(serializers.ModelSerializer):
     class Meta:
         model = Experience
+        fields = '__all__'
+
+
+class EducationSerializer(serializers.ModelSerializer):
+    # `level_display` gives the UI the human label ('Class XII (12th)') without
+    # having to duplicate the choice map on the frontend and mobile client.
+    level_display = serializers.CharField(source='get_level_display', read_only=True)
+
+    class Meta:
+        model = Education
         fields = '__all__'
 
 

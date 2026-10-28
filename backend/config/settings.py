@@ -12,7 +12,17 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 #
 # Format: one KEY=value per line. `#` starts a comment, surrounding quotes are
 # stripped, and `export KEY=value` is tolerated (copy/paste from a shell).
+#
+# A few local-development switches are allowed to OVERRIDE the surrounding
+# environment (see _DOTENV_WINS). This matters in practice: a shell that has
+# `DEBUG=release` exported - e.g. left behind by `vercel env pull` - used to
+# silently force production behaviour onto localhost, disabling Django's media
+# route so every uploaded avatar returned 404. Secrets stay environment-first
+# as before, so a deploy still injects them safely.
 # --------------------------------------------------------------------
+_DOTENV_WINS = {'DEBUG', 'DJANGO_SERVE_MEDIA'}
+
+
 def _load_dotenv(path: Path) -> None:
     if not path.is_file():
         return
@@ -34,8 +44,9 @@ def _load_dotenv(path: Path) -> None:
         # Strip one layer of matching quotes.
         if len(value) >= 2 and value[0] == value[-1] and value[0] in ('"', "'"):
             value = value[1:-1]
-        # Never clobber a real environment variable.
-        if key and key not in os.environ:
+        # Never clobber a real environment variable, except the dev-only
+        # switches listed above, which the local .env is allowed to pin.
+        if key and (key in _DOTENV_WINS or key not in os.environ):
             os.environ[key] = value
 _load_dotenv(BASE_DIR / '.env')
 
@@ -46,7 +57,24 @@ SECRET_KEY = os.environ.get(
 
 # DEBUG defaults to True so local development is unchanged. Production sets
 # DEBUG=False in the environment (see vercel.json / Vercel dashboard).
-DEBUG = os.environ.get('DEBUG', 'True').lower() in ('1', 'true', 'yes', 'on')
+#
+# Only explicit true/false-ish values are accepted. Anything else (e.g. the
+# `DEBUG=release` that Vercel tooling exports) is treated as False and called
+# out, because silently guessing here is how a broken local setup hides.
+_DEBUG_RAW = os.environ.get('DEBUG', 'True').strip().lower()
+if _DEBUG_RAW in ('1', 'true', 'yes', 'on'):
+    DEBUG = True
+elif _DEBUG_RAW in ('0', 'false', 'no', 'off', ''):
+    DEBUG = False
+else:
+    import warnings
+    warnings.warn(
+        f"Unrecognised DEBUG value {_DEBUG_RAW!r} - falling back to DEBUG=False. "
+        "Set DEBUG=True (or True/False) in backend/.env for local development.",
+        RuntimeWarning,
+        stacklevel=2,
+    )
+    DEBUG = False
 
 # ALLOWED_HOSTS is comma-separated. Defaults to '*' so nothing breaks locally;
 # production sets it to the Vercel domain(s), e.g. ".vercel.app,mydomain.com".
@@ -274,9 +302,13 @@ OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions'
 OPENROUTER_MODELS = [
     m for m in os.environ.get(
         'OPENROUTER_MODELS',
-        'nex-agi/nex-n2.5-pro:free '
-        'inclusionai/ling-3.0-flash-vl:free '
+        # Verified live on OpenRouter. Two earlier entries (nex-agi/nex-n2.5-pro
+        # and inclusionai/ling-3.0-flash-vl) were retired and answered 404 on
+        # every request, silently burning the first slot of the chain - so the
+        # list is checked against /api/v1/models when it is changed.
         'nvidia/nemotron-3-super-120b-a12b:free '
+        'nvidia/nemotron-3-ultra-550b-a55b:free '
+        'qwen/qwen3.8-27b:free '
         'google/gemma-4-31b-it:free '
         # Cheap paid fallbacks - only used once the key has credit.
         'google/gemini-2.5-flash'

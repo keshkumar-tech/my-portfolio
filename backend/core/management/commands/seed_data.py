@@ -1,6 +1,6 @@
 from django.core.management.base import BaseCommand
 from django.contrib.auth.models import User
-from core.models import Profile, Project, Skill, Experience, SocialLink, Certificate, Resume, FAQ
+from core.models import Profile, Project, Skill, Experience, Education, SocialLink, Certificate, Resume, FAQ
 import datetime
 
 
@@ -63,6 +63,24 @@ class Command(BaseCommand):
                              'Analytics and Google Business Profile optimization.'),
             )
             self.stdout.write(self.style.SUCCESS('Seeded real experience'))
+
+        # --- Education (from the CV, so the new Education page is not empty) ---
+        if not Education.objects.exists():
+            education = [
+                dict(level='graduation', degree='B.Tech',
+                     institute='Dr. A.P.J. Abdul Kalam Technical University',
+                     location='Lucknow', start_year='2021', end_year='2025',
+                     score='CGPA: 7.99', order=0),
+                dict(level='class12', degree='Class XII',
+                     institute='Y.S.H.K. Inter College', location='Faridabad',
+                     start_year='2020', end_year='2021', score='Percentage: 78.4%', order=1),
+                dict(level='class10', degree='Class X',
+                     institute='Y.S.H.K. Inter College', location='Faridabad',
+                     start_year='2018', end_year='2019', score='Percentage: 74%', order=2),
+            ]
+            for row in education:
+                Education.objects.create(**row)
+            self.stdout.write(self.style.SUCCESS('Seeded education history'))
 
         # --- Projects ---
         if not Project.objects.exists():

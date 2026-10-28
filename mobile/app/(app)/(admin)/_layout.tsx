@@ -179,6 +179,15 @@ export default function AdminLayout() {
             }}
           />
           <Drawer.Screen
+            name="education"
+            options={{
+              title: "Education",
+              drawerLabel: "Education",
+              drawerIcon: icon("school-outline"),
+              drawerActiveBackgroundColor: activeBg(5),
+            }}
+          />
+          <Drawer.Screen
             name="content"
             options={{
               title: "Frontend Content Update",

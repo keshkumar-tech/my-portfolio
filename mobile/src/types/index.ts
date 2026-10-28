@@ -161,6 +161,30 @@ export interface Experience {
   order: number;
 }
 
+export type EducationLevel =
+  | "graduation"
+  | "class12"
+  | "class10"
+  | "diploma"
+  | "postgraduation"
+  | "other";
+
+/** One qualification (B.Tech, Class XII, Class X, ...). Mirrors the Django model. */
+export interface Education {
+  id: number;
+  level: EducationLevel;
+  level_display: string;
+  degree: string;
+  institute: string;
+  board: string;
+  location: string;
+  start_year: string;
+  end_year: string;
+  score: string;
+  description: string;
+  order: number;
+}
+
 export type SkillCategory =
   | "language"
   | "frontend"

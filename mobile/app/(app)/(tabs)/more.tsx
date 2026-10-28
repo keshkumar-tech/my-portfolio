@@ -166,6 +166,12 @@ export default function MoreScreen() {
           onPress={() => router.push("/(app)/(tabs)/about")}
         />
         <NavRow
+          icon="school-outline"
+          label="Education"
+          subtitle="10th, 12th and graduation details"
+          onPress={() => router.push("/(app)/(tabs)/education")}
+        />
+        <NavRow
           icon="ribbon-outline"
           label="Certificates & Achievements"
           subtitle="Certifications and milestones"

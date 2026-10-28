@@ -202,6 +202,41 @@ class Experience(models.Model):
         return f"{self.role} @ {self.company}"
 
 
+class Education(models.Model):
+    """One row per qualification (B.Tech, Class XII, Class X, ...).
+
+    Kept in the database rather than hard-coded so the owner can add, edit,
+    reorder and remove entries from the admin panel (web + mobile). The public
+    Education page and the AI assistant both read from here."""
+    LEVEL_CHOICES = (
+        ('graduation', 'Graduation / B.Tech'),
+        ('class12', 'Class XII (12th)'),
+        ('class10', 'Class X (10th)'),
+        ('diploma', 'Diploma'),
+        ('postgraduation', 'Post Graduation'),
+        ('other', 'Other'),
+    )
+    level = models.CharField(max_length=20, choices=LEVEL_CHOICES, default='other')
+    degree = models.CharField(max_length=200, help_text="e.g. B.Tech, Class XII")
+    institute = models.CharField(max_length=255, help_text="School / college / university name")
+    board = models.CharField(max_length=200, blank=True, help_text="Board / affiliation (optional)")
+    location = models.CharField(max_length=200, blank=True)
+    # Free-form so both "2021 - 2025" and "2020 - 2021" work without a date picker.
+    start_year = models.CharField(max_length=20, blank=True, help_text="e.g. 2021")
+    end_year = models.CharField(max_length=20, blank=True, help_text="e.g. 2025")
+    score = models.CharField(max_length=100, blank=True, help_text="CGPA / percentage")
+    description = models.TextField(blank=True, help_text="Optional extra detail")
+    order = models.PositiveIntegerField(default=0, help_text="Lower numbers appear first")
+
+    class Meta:
+        ordering = ['order', '-id']
+        verbose_name = 'Education'
+        verbose_name_plural = 'Education'
+
+    def __str__(self):
+        return f"{self.degree} - {self.institute}"
+
+
 class Skill(models.Model):
     CATEGORY_CHOICES = (
         ('language', 'Programming Language'),

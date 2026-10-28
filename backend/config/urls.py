@@ -1,8 +1,8 @@
+import os
+
 from django.contrib import admin
 from django.http import JsonResponse
 from django.urls import path, include, re_path
-from django.conf import settings
-from django.conf.urls.static import static
 from core.views import media_preview
 
 
@@ -30,5 +30,24 @@ urlpatterns = [
     re_path(r'^media/preview/(?P<path>.+)$', media_preview, name='media-preview'),
 ]
 
-if settings.DEBUG:
-    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+# Serve uploaded media (profile avatars, project thumbnails, documents, ...).
+#
+# This used to be `if settings.DEBUG: urlpatterns += static(...)`, which broke
+# local development whenever DEBUG happened to be False (e.g. a `DEBUG=release`
+# environment variable pulled in from a deploy, or exported by a shell). The API
+# still returned the correct `/media/...` URL, but Django never registered the
+# route, so every uploaded image answered 404 and the UI showed a blank avatar.
+#
+# NOTE: we deliberately do NOT use `django.conf.urls.static.static()` here - that
+# helper returns an empty list whenever settings.DEBUG is False (see its source),
+# so it can never serve media in this situation. Routing through `media_preview`
+# instead keeps the path confinement + inline Content-Disposition and works
+# regardless of DEBUG.
+#
+# Enabled unless the deployment opts out via DJANGO_SERVE_MEDIA=False (on Vercel
+# the serverless bundle cannot persist uploads anyway, so production sets it off).
+_SERVE_MEDIA = os.environ.get('DJANGO_SERVE_MEDIA', 'True').lower() in ('1', 'true', 'yes', 'on')
+if _SERVE_MEDIA:
+    urlpatterns += [
+        re_path(r'^media/(?P<path>.+)$', media_preview, name='media-serve'),
+    ]

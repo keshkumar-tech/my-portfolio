@@ -6,6 +6,7 @@ import {
   LayoutDashboard, FolderKanban, CheckCircle2, Clock, FolderCheck, Files,
   Code2, Link2, Award, FileText, NotebookText, UserCog, PencilRuler, LogOut, Menu, X,
   Sparkles, Briefcase, Users, Eye, FolderLock, Globe, Smartphone, HelpCircle,
+  GraduationCap,
 } from 'lucide-react';
 
 const items = [
@@ -18,6 +19,7 @@ const items = [
   { to: '/admin/projects/completed', label: 'Completed Projects', icon: FolderCheck },
   { to: '/admin/skills', label: 'Skills', icon: Sparkles },
   { to: '/admin/experience', label: 'Experience', icon: Briefcase },
+  { to: '/admin/education', label: 'Education', icon: GraduationCap },
   { to: '/admin/files', label: 'All Files', icon: Files },
   { to: '/admin/code-viewer', label: 'Code Viewer', icon: Code2 },
   { to: '/admin/links', label: 'All Links', icon: Link2 },

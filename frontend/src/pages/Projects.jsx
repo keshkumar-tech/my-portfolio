@@ -132,62 +132,67 @@ export default function Projects() {
               }
               className={`card-vivid ${ACCENTS[i % ACCENTS.length]} bg-darkCard/60 backdrop-blur-xl border-l-4 rounded-xl p-6 h-full ${p.live_url ? "cursor-pointer" : ""} ${highlightId === `project-${p.id}` ? "ring-2 ring-accent shadow-xl shadow-accent/30" : ""}`}
             >
-              <div className="flex items-start justify-between gap-4 flex-wrap">
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2 mb-1">
-                    <span className="font-mono text-accent text-sm">
-                      {String(i + 1).padStart(2, "0")}
-                    </span>
-                    <span
-                      className={`inline-flex items-center gap-1 text-[10px] font-mono uppercase px-2 py-0.5 rounded-full border ${
-                        typeOf(p) === "app"
-                          ? "border-cyan/40 text-cyan"
-                          : "border-accent/40 text-accent"
-                      }`}
-                    >
-                      {typeOf(p) === "app" ? (
-                        <Smartphone size={11} />
-                      ) : (
-                        <Globe size={11} />
-                      )}
-                      {typeOf(p) === "app" ? "App" : "Web"}
-                    </span>
-                  </div>
-                  <h3 className="text-xl font-bold flex items-center gap-2">
-                    {p.title}
-                    {p.live_url && (
-                      <ExternalLink size={14} className="text-accent" />
-                    )}
-                  </h3>
-                  <p
-                    className={`text-xs font-mono uppercase mt-1 ${statusColor[p.status]}`}
+              {/* Header row: number + type badge on the left, action button on
+                  the right. The button used to sit in the same flex row as the
+                  whole body, which squeezed the text into half the card and made
+                  it very tall - the description now gets the full width. */}
+              <div className="flex items-start justify-between gap-4 mb-1">
+                <div className="flex items-center gap-2">
+                  <span className="font-mono text-accent text-sm">
+                    {String(i + 1).padStart(2, "0")}
+                  </span>
+                  <span
+                    className={`inline-flex items-center gap-1 text-[10px] font-mono uppercase px-2 py-0.5 rounded-full border ${
+                      typeOf(p) === "app"
+                        ? "border-cyan/40 text-cyan"
+                        : "border-accent/40 text-accent"
+                    }`}
                   >
-                    {statusLabel[p.status]}
-                  </p>
-                  <p className="text-muted mt-2 max-w-2xl">{p.description}</p>
-                  {p.tech_stack && (
-                    <div className="flex flex-wrap gap-2 mt-3">
-                      {p.tech_stack.split(",").map((t) => (
-                        <span
-                          key={t}
-                          className="text-xs font-mono bg-white/5 border border-white/10 rounded-full px-3 py-1"
-                        >
-                          {t.trim()}
-                        </span>
-                      ))}
-                    </div>
-                  )}
+                    {typeOf(p) === "app" ? (
+                      <Smartphone size={11} />
+                    ) : (
+                      <Globe size={11} />
+                    )}
+                    {typeOf(p) === "app" ? "App" : "Web"}
+                  </span>
                 </div>
                 <button
                   onClick={(e) => {
                     e.stopPropagation();
                     handleViewCode(p.id);
                   }}
-                  className="flex items-center gap-2 rounded-full px-4 py-2 border border-white/20 backdrop-blur hover:border-accent hover:text-accent transition-colors text-sm whitespace-nowrap"
+                  className="flex items-center gap-2 rounded-full px-3 py-1.5 border border-white/20 backdrop-blur hover:border-accent hover:text-accent transition-colors text-xs whitespace-nowrap shrink-0"
                 >
-                  <Code2 size={16} /> Login & View Code
+                  <Code2 size={14} /> Login & View Code
                 </button>
               </div>
+
+              <h3 className="text-xl font-bold flex items-center gap-2">
+                {p.title}
+                {p.live_url && (
+                  <ExternalLink size={14} className="text-accent shrink-0" />
+                )}
+              </h3>
+              <p
+                className={`text-xs font-mono uppercase mt-1 ${statusColor[p.status]}`}
+              >
+                {statusLabel[p.status]}
+              </p>
+              {/* line-clamp keeps every card the same height - the full text is
+                  still there, just trimmed to 3 lines with an ellipsis. */}
+              <p className="text-muted mt-2 line-clamp-3">{p.description}</p>
+              {p.tech_stack && (
+                <div className="flex flex-wrap gap-2 mt-3">
+                  {p.tech_stack.split(",").map((t) => (
+                    <span
+                      key={t}
+                      className="text-xs font-mono bg-white/5 border border-white/10 rounded-full px-3 py-1"
+                    >
+                      {t.trim()}
+                    </span>
+                  ))}
+                </div>
+              )}
             </div>
           </Reveal>
         ))}

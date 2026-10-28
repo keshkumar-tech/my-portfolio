@@ -5,6 +5,7 @@ import type {
   ContactResult,
   DashboardStats,
   Faq,
+  Education,
   Experience,
   Note,
   NoteFolder,
@@ -186,6 +187,17 @@ export const experienceApi = {
   update: (id: number, body: Partial<Experience>) =>
     http.patch<Experience>(`/experience/${id}/`, body),
   remove: (id: number) => http.delete<void>(`/experience/${id}/`),
+};
+
+/* ---------------- Education ---------------- */
+
+export const educationApi = {
+  list: () => http.get<Education[]>("/education/"),
+  create: (body: Partial<Education>) =>
+    http.post<Education>("/education/", body),
+  update: (id: number, body: Partial<Education>) =>
+    http.patch<Education>(`/education/${id}/`, body),
+  remove: (id: number) => http.delete<void>(`/education/${id}/`),
 };
 
 /* ---------------- Skills ---------------- */

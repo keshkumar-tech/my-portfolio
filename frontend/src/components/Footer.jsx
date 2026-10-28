@@ -8,6 +8,7 @@ const quickLinks = [
   { to: '/about', label: 'About' },
   { to: '/skills', label: 'Skills' },
   { to: '/experience', label: 'Experience' },
+  { to: '/education', label: 'Education' },
   { to: '/projects', label: 'Projects' },
   { to: '/achievements', label: 'Achievements' },
   { to: '/contact', label: 'Contact' },

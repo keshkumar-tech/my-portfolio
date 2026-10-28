@@ -12,6 +12,7 @@ import About from "./pages/About";
 import Contact from "./pages/Contact";
 import Skills from "./pages/Skills";
 import Experience from "./pages/Experience";
+import Education from "./pages/Education";
 import Projects from "./pages/Projects";
 import Achievements from "./pages/Achievements";
 import Login from "./pages/Login";
@@ -30,6 +31,7 @@ import FrontendContent from "./pages/admin/FrontendContent";
 import FaqAdmin from "./pages/admin/FaqAdmin";
 import SkillsAdmin from "./pages/admin/SkillsAdmin";
 import ExperienceAdmin from "./pages/admin/ExperienceAdmin";
+import EducationAdmin from "./pages/admin/EducationAdmin";
 import ManageAccess from "./pages/admin/ManageAccess";
 import Documents from "./pages/admin/Documents";
 
@@ -113,6 +115,14 @@ export default function App() {
           }
         />
         <Route
+          path="/education"
+          element={
+            <PublicLayout>
+              <Education />
+            </PublicLayout>
+          }
+        />
+        <Route
           path="/projects"
           element={
             <PublicLayout>
@@ -182,6 +192,7 @@ export default function App() {
           <Route path="links" element={<AllLinks />} />
           <Route path="certificates" element={<Certificates />} />
           <Route path="experience" element={<ExperienceAdmin />} />
+          <Route path="education" element={<EducationAdmin />} />
           <Route path="resume" element={<ResumeManager />} />
           <Route path="notes" element={<Notes />} />
           <Route path="documents" element={<Documents />} />

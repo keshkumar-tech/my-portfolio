@@ -32,7 +32,7 @@ const inputClass = "w-full bg-white/5 border border-white/10 rounded-lg px-4 py-
 const labelClass = "text-xs text-muted mb-1.5 block";
 
 export default function ProfileSettings() {
-  const { isViewer } = useAuth();
+  const { isViewer, user } = useAuth();
   const [profile, setProfile] = useState(null);
   const [profileLoading, setProfileLoading] = useState(true);
   const [profileError, setProfileError] = useState('');
@@ -45,12 +45,18 @@ export default function ProfileSettings() {
 
   useEffect(() => {
     api.get('/profile/').then((r) => {
-      const data = Array.isArray(r.data) ? r.data[0] : r.data;
-      setProfile(data || null);
+      const rows = Array.isArray(r.data) ? r.data : [r.data];
+      // The endpoint now returns only the caller's own profile, but pick it out
+      // by user id anyway: reading rows[0] blindly is what made this page bind
+      // to another account's (avatar-less) profile and look like the upload had
+      // silently failed. Falling back to the first row keeps the owner's
+      // profile working for an authenticated-but-profile-less account.
+      const mine = rows.find((p) => p && p.user === user?.id) || rows[0] || null;
+      setProfile(mine);
     }).catch((err) => {
       setProfileError(err.response?.data?.detail || 'Could not load profile');
     }).finally(() => setProfileLoading(false));
-  }, []);
+  }, [user?.id]);
 
   if (profileLoading) return <p className="text-muted font-mono">Loading...</p>;
   if (profileError) return <p className="text-red-400 font-mono">{profileError}</p>;

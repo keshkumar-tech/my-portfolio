@@ -79,6 +79,7 @@ export default function TabsLayout() {
 
       {/* Reachable routes that are hidden from the tab bar (same URLs as web). */}
       <Tabs.Screen name="about" options={{ href: null }} />
+      <Tabs.Screen name="education" options={{ href: null }} />
       <Tabs.Screen name="achievements" options={{ href: null }} />
       <Tabs.Screen name="contact" options={{ href: null }} />
       <Tabs.Screen name="settings" options={{ href: null }} />

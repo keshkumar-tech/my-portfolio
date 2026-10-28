@@ -7,6 +7,7 @@ from django.contrib.auth import authenticate
 from django.core.mail import send_mail
 from django.core.files.base import ContentFile
 from django.conf import settings
+from django.db.models import Count
 from django.utils import timezone
 from datetime import timedelta
 from rest_framework import viewsets, status, permissions
@@ -20,7 +21,7 @@ from rest_framework.permissions import IsAuthenticated, AllowAny
 
 from .models import (
     Profile, Project, ProjectFolder, ProjectFile, Certificate, Resume,
-    NoteFolder, Note, SocialLink, Experience, Skill, SiteContent, OTP,
+    NoteFolder, Note, SocialLink, Experience, Education, Skill, SiteContent, OTP,
     ActivityLog, PersonalDocument, FAQ, ContactMessage
 )
 from .ai_knowledge import (
@@ -32,7 +33,8 @@ from .ai_knowledge import (
 from .serializers import (
     ProfileSerializer, ProjectSerializer, ProjectDetailSerializer, ProjectFolderSerializer,
     ProjectFileSerializer, CertificateSerializer, ResumeSerializer, NoteFolderSerializer,
-    NoteSerializer, SocialLinkSerializer, ExperienceSerializer, SkillSerializer, SiteContentSerializer,
+    NoteSerializer, SocialLinkSerializer, ExperienceSerializer, EducationSerializer,
+    SkillSerializer, SiteContentSerializer,
     PersonalDocumentSerializer, FAQSerializer, ContactMessageSerializer
 )
 
@@ -60,6 +62,174 @@ def login_view(request):
     })
 
 
+def _is_devanagari(text):
+    """True when the visitor wrote in Hindi (Devanagari) script."""
+    import re
+    return bool(re.search(r'[\u0900-\u097F]', text or ''))
+
+
+def _looks_like_hinglish(text):
+    """True when the visitor wrote Hindi words in Roman script.
+
+    Hinglish has no script marker, so this matches the everyday Hindi words
+    people actually type ('aap', 'kya', 'hai', 'kaise'...). It is deliberately
+    conservative - a false negative just means the model's own language rule
+    decides, which is the previous behaviour.
+    """
+    import re
+    words = set(re.findall(r"[a-z]+", (text or '').lower()))
+    hinglish = {
+        'aap', 'aapka', 'aapki', 'aapke', 'tum', 'tumhara', 'kya', 'kaun',
+        'kaunse', 'kaunsi', 'kaunsa', 'hai', 'hain', 'ho', 'hoga', 'karo',
+        'karte', 'karta', 'karti', 'kaise', 'kaisa', 'kaisi', 'kahan', 'kaha',
+        'kitna', 'kitne', 'kitni', 'batao', 'bata', 'bataiye', 'chahiye',
+        'nahi', 'nahin', 'mera', 'meri', 'mere', 'hum', 'aapko', 'tumhe',
+        'kab', 'kyun', 'kyu', 'acha', 'accha', 'theek', 'thik', 'bhai',
+    }
+    return len(words & hinglish) >= 1
+
+
+# Personal attributes that are NOT in the knowledge base. A visitor asking
+# about any of these must get the honest "I don't have that detail" answer with
+# the real contact info - never a fabricated fact, and never a deflection about
+# the AI itself ("I'm an AI, I don't eat"). Small models handle these badly, so
+# the guarantee is enforced here rather than trusted to the prompt.
+_PERSONAL_ATTRIBUTE_WORDS = (
+    'favourite food', 'favorite food', 'favourite colour', 'favorite color',
+    'favourite color', 'favorite colour', 'favourite movie', 'favorite movie',
+    'favourite song', 'favorite song', 'favourite place', 'favorite place',
+    'favourite', 'favorite', 'pasandida', 'pasandeeda', 'पसंदीदा',
+    'salary', 'ctc', 'expected pay', 'expected salary', 'package', 'वेतन',
+    'how old are you', 'your age', 'your birthday', 'date of birth', 'birthday',
+    'umar', 'उम्र', 'जन्मदिन', 'age kya',
+    'married', 'marriage', 'wife', 'husband', 'kids', 'children', 'shaadi',
+    'शादी', 'शादीशुदा', 'बच्चे',
+    'your hobby', 'your hobbies', 'hobby', 'hobbies', 'shauk',
+    'your address', 'home address', 'where do you live', 'ghar kahan',
+    'religion', 'caste', 'gotra',
+)
+
+# Phrases that mean the assistant is dodging the question by talking about
+# itself instead of answering about Kesh.
+_SELF_DEFLECTIONS = (
+    "i'm an ai", 'i am an ai', "i'm kesh's ai", "i am kesh's ai",
+    "i'm an assistant", 'i am an assistant', 'as an ai', 'i am an ai assistant',
+    "i'm a chatbot", 'i am a chatbot', 'main ek ai', 'मैं एक ai', 'मैं एक एआई',
+    'ai assistant hoon', 'ai असिस्टेंट', 'ai सहायक',
+)
+
+
+def _is_personal_attribute_question(text):
+    """True when the visitor is asking about a personal fact we do not store."""
+    low = (text or '').lower()
+    return any(word in low for word in _PERSONAL_ATTRIBUTE_WORDS)
+
+
+def _deflects_to_self(reply):
+    """True when the reply dodges by describing the AI instead of Kesh."""
+    low = (reply or '').lower()
+    return any(phrase in low for phrase in _SELF_DEFLECTIONS)
+
+
+def _has_contact(reply):
+    """True when the reply already carries the owner's phone or email."""
+    low = reply or ''
+    return CONTACT_PHONE.replace(' ', '') in low.replace(' ', '') or CONTACT_EMAIL in low
+
+
+def _enforce_personal_fallback(reply, user_message):
+    """Guarantee the honest fallback for personal-attribute questions.
+
+    A correct answer here either already gives contact details, or says plainly
+    that the detail is unknown. If the model instead fabricated something or
+    deflected to "I'm an AI", this replaces the reply with the safe fallback.
+    """
+    if not _is_personal_attribute_question(user_message):
+        return reply
+    if _has_contact(reply) and not _deflects_to_self(reply):
+        return reply
+    if _is_devanagari(user_message):
+        return (
+            'मेरे पास यह जानकारी नहीं है - आप केश से सीधे '
+            f'{CONTACT_PHONE} पर या {CONTACT_EMAIL} पर संपर्क कर सकते हैं।'
+        )
+    if _looks_like_hinglish(user_message):
+        return (
+            'Mere paas yeh detail nahi hai - aap Kesh se seedhe '
+            f'{CONTACT_PHONE} ya {CONTACT_EMAIL} par contact kar sakte hain.'
+        )
+    return (
+        "I don't have that detail about Kesh - you can reach him directly on "
+        f'{CONTACT_PHONE} or at {CONTACT_EMAIL}.'
+    )
+
+
+def _is_english_only(reply):
+    """True when a reply has no Hindi/Hinglish content at all.
+
+    Used only as the trigger for the language guard: a reply with any Devanagari
+    is accepted outright, and a reply with recognisable Hindi words in Roman
+    script counts as Hinglish and is accepted too. Only a purely-English reply
+    to a Hindi/Hinglish question is treated as wrong.
+    """
+    if _is_devanagari(reply):
+        return False
+    return not _looks_like_hinglish(reply)
+
+
+def _retry_in_visitor_language(requests, url, headers, models, user_message, english_reply):
+    """Translate an English reply into the visitor's language, keeping the facts.
+
+    A small model will happily copy the big English project block verbatim and
+    ignore a polite instruction to switch language. So the retry is a FRESH,
+    single-purpose conversation: it is handed the English answer and asked only
+    to rewrite it - no knowledge block to copy from, nothing else to do. That
+    reliably produces a Hindi/Hinglish answer that carries the same facts.
+
+    Walks the same model chain as the main call, so a single model being
+    rate-limited or retired does not silently lose the correction.
+
+    Returns the rewritten reply, or '' when every model failed or came back
+    English again (in which case the caller keeps the original reply).
+    """
+    hindi = _is_devanagari(user_message)
+    target = 'Hindi (Devanagari script)' if hindi else 'Hinglish (Hindi words in Roman script)'
+    rewrite_prompt = (
+        f'Rewrite the following answer in {target}.\n'
+        'Rules:\n'
+        '- Keep every fact exactly the same - do not add, remove or change any detail.\n'
+        '- Translate the sentences and labels. Keep proper nouns (project names, '
+        'technology names, company names, links, numbers) in English.\n'
+        '- Keep the same numbered-list structure if the answer has one.\n'
+        '- Reply with ONLY the rewritten answer, nothing else.\n\n'
+        f'ANSWER TO REWRITE:\n{english_reply}'
+    )
+    for model in models:
+        try:
+            resp = requests.post(
+                url,
+                headers=headers,
+                json={
+                    'model': model,
+                    'messages': [{'role': 'user', 'content': rewrite_prompt}],
+                    'max_tokens': 400,
+                    'temperature': 0.3,
+                },
+                timeout=40,
+            )
+            if resp.status_code in (429, 502, 503) or resp.status_code >= 500:
+                continue
+            resp.raise_for_status()
+            choices = resp.json().get('choices') or []
+            corrected = (choices[0].get('message', {}).get('content') or '').strip() if choices else ''
+            # Only accept the retry if it actually fixed the language.
+            if corrected and not _is_english_only(corrected):
+                return corrected
+        except requests.exceptions.RequestException as e:
+            print('--- LANGUAGE RETRY FAILED ---', model, str(e))
+    return ''
+
+
 @api_view(['POST'])
 @permission_classes([AllowAny])
 def chat_view(request):
@@ -81,12 +251,22 @@ def chat_view(request):
 
     # Everything the assistant may state is assembled here - database rows plus
     # the CV facts (education, certifications, achievements) that have no model.
+    # The owner-curated FAQs and site blurbs are folded in too, so the assistant
+    # answers the exact questions visitors ask, in the owner's own words.
+    site_content = [
+        (f'{row.page}.{row.key}', row.value)
+        for row in SiteContent.objects.all()
+        if (row.value or '').strip()
+    ]
     knowledge = build_knowledge(
         profile=Profile.objects.select_related('user').first(),
         skills=list(Skill.objects.order_by('order')),
         experience=Experience.objects.order_by('order', '-start_date'),
         projects=Project.objects.order_by('order', '-created_at'),
         certificates=Certificate.objects.order_by('order', '-date'),
+        faqs=list(FAQ.objects.filter(is_active=True).order_by('order', 'id')),
+        site_content=site_content,
+        education=list(Education.objects.order_by('order', '-id')),
     )
     system_prompt = build_system_prompt(knowledge)
 
@@ -110,6 +290,13 @@ def chat_view(request):
         'X-Title': getattr(settings, 'OPENROUTER_SITE_NAME', 'Portfolio AI Assistant'),
     }
     payload_common = {'messages': messages, 'max_tokens': 400, 'temperature': 0.7}
+
+    # If the visitor wrote in Hindi or Hinglish, the reply must not come back as
+    # plain English - that was the one recurring wrong answer, and a small model
+    # sometimes copies the (English) project list verbatim despite the prompt.
+    # We detect it here and retry once with a firm correction, so the language
+    # rule holds no matter which model in the chain answers.
+    wants_indian_language = _is_devanagari(user_message) or _looks_like_hinglish(user_message)
 
     # Try each configured model until one answers. Free tiers share an upstream
     # pool and answer 429/503 when busy, so a fallback chain keeps the widget
@@ -137,6 +324,18 @@ def chat_view(request):
             choices = data.get('choices') or []
             reply = (choices[0].get('message', {}).get('content') or '').strip() if choices else ''
             if reply:
+                # Language guard: a Hindi/Hinglish question answered entirely in
+                # English is a wrong answer. Ask the same model once more with an
+                # explicit correction before accepting it.
+                if wants_indian_language and _is_english_only(reply):
+                    corrected = _retry_in_visitor_language(
+                        requests, url, headers, models, user_message, reply
+                    )
+                    if corrected:
+                        reply = corrected
+                # Personal-attribute guard: never let a fabricated or self-
+                # deflecting answer reach the visitor.
+                reply = _enforce_personal_fallback(reply, user_message)
                 return Response({'reply': reply})
             # Empty completion (some reasoning models do this) - try the next.
             last_error = f'{model} -> empty reply'
@@ -579,7 +778,7 @@ def _activity_detail(instance):
         return 'Resume · Primary' if getattr(instance, 'is_primary', False) else 'Resume'
     labels = {
         'Certificate': 'Certificate', 'SocialLink': 'Social link',
-        'Experience': 'Experience', 'Skill': 'Skill',
+        'Experience': 'Experience', 'Education': 'Education', 'Skill': 'Skill',
         'SiteContent': 'Site content', 'Profile': 'Profile',
         'FAQ': 'FAQ', 'ContactMessage': 'Contact message',
     }
@@ -775,7 +974,9 @@ class NoteFolderViewSet(BaseAdminViewSet):
     activity_type = 'note_folder'
 
     def get_queryset(self):
-        qs = super().get_queryset()
+        # `note_count` replaces the old nested-notes list, which forced a query
+        # per folder and serialized every note in the database on each request.
+        qs = super().get_queryset().annotate(note_count=Count('notes'))
         parent = self.request.query_params.get('parent')
         if parent == 'null':
             qs = qs.filter(parent__isnull=True)
@@ -790,7 +991,8 @@ class NoteViewSet(BaseAdminViewSet):
     activity_type = 'note'
 
     def get_queryset(self):
-        qs = super().get_queryset()
+        # select_related('folder') avoids a query per note when the tree is built.
+        qs = super().get_queryset().select_related('folder')
         folder = self.request.query_params.get('folder')
         if folder == 'null':
             qs = qs.filter(folder__isnull=True)
@@ -862,6 +1064,14 @@ class ExperienceViewSet(BaseAdminViewSet):
     activity_type = 'experience'
 
 
+class EducationViewSet(BaseAdminViewSet):
+    """Public read, admin write. Powers the public Education page and the AI
+    assistant's EDUCATION facts (previously hard-coded in ai_knowledge.py)."""
+    queryset = Education.objects.all()
+    serializer_class = EducationSerializer
+    activity_type = 'education'
+
+
 class SkillViewSet(BaseAdminViewSet):
     queryset = Skill.objects.all()
     serializer_class = SkillSerializer
@@ -885,6 +1095,26 @@ class ProfileViewSet(BaseAdminViewSet):
     queryset = Profile.objects.all()
     serializer_class = ProfileSerializer
     activity_type = 'profile'
+
+    def get_queryset(self):
+        """Scope the list to the caller's own profile.
+
+        The admin UI calls GET /api/profile/ and reads the first row, so when
+        this returned every account the page could bind to a stranger's profile
+        (one with no avatar) and appear to have lost the picture the user just
+        uploaded. Anonymous visitors - the public site, which has no auth - get
+        the owner's profile (the first admin), because that is the one the
+        portfolio is meant to display.
+        """
+        qs = super().get_queryset()
+        user = getattr(self.request, 'user', None)
+        if user and getattr(user, 'is_authenticated', False):
+            own = qs.filter(user=user)
+            if own.exists():
+                return own
+            # Authenticated but profile-less (e.g. a fresh superuser): fall back
+            # to the owner's profile rather than 404-ing the whole page.
+        return qs.filter(role='admin').order_by('id')
 
 
 @api_view(['GET'])
