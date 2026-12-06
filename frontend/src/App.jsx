@@ -6,6 +6,7 @@ import ProtectedRoute from "./components/ProtectedRoute";
 import AdminLayout from "./components/AdminLayout";
 import ChatWidget from "./components/ChatWidget";
 import WhatsAppButton from "./components/WhatsAppButton";
+import Preloader from "./components/Preloader";
 
 import Home from "./pages/Home";
 import About from "./pages/About";
@@ -56,6 +57,7 @@ function ScrollToTop() {
 export default function App() {
   return (
     <>
+      <Preloader />
       {/*
         Decorative, non-interactive colour field behind every page.
         `pointer-events: none` + negative z-index (set in index.css) mean it

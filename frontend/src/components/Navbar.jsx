@@ -27,16 +27,16 @@ export default function Navbar() {
 
   return (
     <nav className={`fixed top-0 left-0 right-0 z-50 transition-all ${scrolled ? 'glass shadow-lg' : 'bg-transparent'}`}>
-      <div className="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
-        <Link to="/" className="font-heading font-extrabold text-xl gradient-text-animated">Portfolio</Link>
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between gap-4">
+        <Link to="/" className="font-heading font-extrabold text-xl gradient-text-animated shrink-0">Portfolio</Link>
 
-        <div className="hidden md:flex items-center gap-8">
+        <div className="hidden lg:flex items-center gap-5 xl:gap-8">
           {links.map((l) => (
             <NavLink
               key={l.to}
               to={l.to}
               className={({ isActive }) =>
-                `group relative text-sm font-medium transition-all duration-300 hover:-translate-y-0.5 ${isActive ? 'text-accent' : 'text-light/80 hover:text-accent'}`
+                `group relative text-sm font-medium whitespace-nowrap transition-all duration-300 hover:-translate-y-0.5 ${isActive ? 'text-accent' : 'text-light/80 hover:text-accent'}`
               }
             >
               {l.label}
@@ -46,15 +46,15 @@ export default function Navbar() {
           <ThemeToggle />
           <Link
             to="/login"
-            className="btn-vivid flex items-center gap-2 pill-btn rounded-full px-5 py-2 bg-gradient-to-r from-primary to-secondary text-white text-sm font-bold shadow-lg hover:scale-105 active:scale-95 transition-transform"
+            className="btn-vivid flex items-center gap-2 pill-btn rounded-full px-5 py-2 bg-gradient-to-r from-primary to-secondary text-white text-sm font-bold shadow-lg hover:scale-105 active:scale-95 transition-transform shrink-0"
           >
             <LogIn size={16} /> Login
           </Link>
         </div>
 
-        <div className="flex md:hidden items-center gap-3">
+        <div className="flex lg:hidden items-center gap-3">
           <ThemeToggle compact />
-          <button className="text-light" aria-label="Toggle navigation menu" onClick={() => setOpen(!open)}>
+          <button className="text-light p-1" aria-label="Toggle navigation menu" onClick={() => setOpen(!open)}>
             {open ? <X /> : <Menu />}
           </button>
         </div>
@@ -66,11 +66,11 @@ export default function Navbar() {
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: 'auto', opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
-            className="md:hidden glass overflow-hidden"
+            className="lg:hidden glass overflow-y-auto max-h-[calc(100dvh-4.5rem)]"
           >
-            <div className="flex flex-col gap-4 px-6 py-4">
+            <div className="flex flex-col gap-4 px-5 py-4">
               {links.map((l) => (
-                <NavLink key={l.to} to={l.to} onClick={() => setOpen(false)} className="text-light/90">
+                <NavLink key={l.to} to={l.to} onClick={() => setOpen(false)} className="text-light/90 hover:text-accent transition-colors">
                   {l.label}
                 </NavLink>
               ))}

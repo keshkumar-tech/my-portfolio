@@ -16,6 +16,7 @@ import {
   Input,
   Select,
 } from "../../../src/components/ui";
+import type { SocialLink } from "../../../src/types";
 
 const PLATFORM_OPTIONS = [
   { key: "linkedin", label: "LinkedIn", icon: "logo-linkedin" },
@@ -32,13 +33,8 @@ const PLATFORM_OPTIONS = [
   { key: "custom", label: "Custom", icon: "link" },
 ];
 
-const iconForPlatform = (iconKey: string) => {
-  const found = PLATFORM_OPTIONS.find((p) => p.key === iconKey);
-  return found ? found.icon : "link";
-};
-
 export default function AdminLinks() {
-  const { colors, spacing, typography, radius } = useTheme();
+  const { colors, spacing, typography } = useTheme();
   const { isViewer } = useAuth();
 
   const [open, setOpen] = useState(false);
@@ -46,7 +42,7 @@ export default function AdminLinks() {
   const [form, setForm] = useState({
     platform: "",
     url: "",
-    icon: "",
+    icon: "custom",
     order: "0",
   });
   const [errors, setErrors] = useState<Record<string, string | null>>({});
@@ -59,7 +55,7 @@ export default function AdminLinks() {
 
   const openCreate = () => {
     setEditing(null);
-    setForm({ platform: "", url: "", icon: "", order: "0" });
+    setForm({ platform: "", url: "", icon: "custom", order: "0" });
     setErrors({});
     setOpen(true);
   };
@@ -69,7 +65,7 @@ export default function AdminLinks() {
     setForm({
       platform: link.platform,
       url: link.url,
-      icon: link.icon || "",
+      icon: link.icon || "custom",
       order: String(link.order ?? 0),
     });
     setErrors({});
@@ -107,11 +103,17 @@ export default function AdminLinks() {
     if (result !== null) setPendingDelete(null);
   };
 
+  const platformKey =
+    PLATFORM_OPTIONS.find((p) => p.key === form.icon)?.key ?? "custom";
 
   const handlePlatformChange = (key: string) => {
     const opt = PLATFORM_OPTIONS.find((p) => p.key === key);
     if (opt) {
-      setForm((f) => ({ ...f, platform: opt.label, icon: opt.key }));
+      setForm((f) => ({
+        ...f,
+        platform: opt.key === "custom" ? "" : opt.label,
+        icon: opt.key,
+      }));
     }
   };
 
@@ -129,7 +131,7 @@ export default function AdminLinks() {
         }
         searchPlaceholder="Search platform or URL…"
         emptyTitle="No links yet"
-        emptyMessage="Add your GitHub, LinkedIn or any other profile link."
+        emptyMessage="Add your GitHub, LinkedIn, Instagram or Twitter / X link."
         notice={
           isViewer ? (
             <Banner
@@ -169,7 +171,7 @@ export default function AdminLinks() {
                     ]}
                   >
                     <Ionicons
-                      name={platform?.icon || "link-outline"}
+                      name={(platform?.icon || "link-outline") as keyof typeof Ionicons.glyphMap}
                       size={16}
                       color={colors.accent}
                     />

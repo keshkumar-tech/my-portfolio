@@ -44,7 +44,7 @@ export default function Education() {
   }, []);
 
   return (
-    <div className="max-w-5xl mx-auto px-6 pt-32 pb-20">
+    <div className="max-w-5xl mx-auto px-4 sm:px-6 pt-24 md:pt-28 pb-10 sm:pb-12">
       <Reveal>
         <h1 className="text-3xl md:text-4xl font-bold mb-2">
           {content.heading}
@@ -57,7 +57,7 @@ export default function Education() {
 
         {/* Summary strip — counts straight from the data. */}
         {items.length > 0 && (
-          <div className="grid grid-cols-3 gap-4 max-w-2xl">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 max-w-2xl">
             {[
               { label: "Qualifications", value: items.length },
               { label: "Highest", value: items[0]?.degree || "—" },
@@ -68,9 +68,9 @@ export default function Education() {
             ].map((s, i) => (
               <div
                 key={s.label}
-                className={`card-lift ${ACCENTS[i % ACCENTS.length]} glass rounded-xl p-4 text-center`}
+                className={`card-lift ${ACCENTS[i % ACCENTS.length]} glass rounded-xl p-4 text-center min-w-0`}
               >
-                <p className="text-2xl font-extrabold gradient-text-animated truncate">
+                <p className="text-xl sm:text-2xl font-extrabold gradient-text-animated truncate">
                   {s.value}
                 </p>
                 <p className="text-muted text-[11px] font-mono mt-1">
@@ -82,7 +82,7 @@ export default function Education() {
         )}
       </Reveal>
 
-      <div className="space-y-6 mt-10">
+      <div className="space-y-6 mt-8">
         {items.length === 0 && (
           <p className="text-muted font-mono text-sm">
             No education added yet — add from Admin Dashboard.
@@ -92,11 +92,11 @@ export default function Education() {
           <Reveal key={e.id} delay={i * 0.08}>
             <div
               id={`edu-${e.id}`}
-              className={`card-vivid ${ACCENTS[i % ACCENTS.length]} bg-darkCard/60 backdrop-blur-xl border-l-4 rounded-xl p-6 ${highlightId === `edu-${e.id}` ? "ring-2 ring-accent shadow-xl shadow-accent/30" : ""}`}
+              className={`card-vivid ${ACCENTS[i % ACCENTS.length]} bg-darkCard/60 backdrop-blur-xl border-l-4 rounded-xl p-5 sm:p-6 ${highlightId === `edu-${e.id}` ? "ring-2 ring-accent shadow-xl shadow-accent/30" : ""}`}
             >
               <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <h3 className="text-2xl font-bold text-white">{e.degree}</h3>
+                <div className="min-w-0">
+                  <h3 className="text-xl sm:text-2xl font-bold text-white">{e.degree}</h3>
                   <p className="text-white/90 font-medium">{e.institute}</p>
                   {(e.board || e.location) && (
                     <p className="text-white/70 text-sm mt-1">
@@ -128,7 +128,7 @@ export default function Education() {
 
       {items.length > 0 && (
         <Reveal>
-          <div className="card-vivid accent-b relative overflow-hidden rounded-2xl p-8 mt-14 bg-white/5 backdrop-blur-xl border">
+          <div className="card-vivid accent-b relative overflow-hidden rounded-2xl p-6 sm:p-8 mt-10 bg-white/5 backdrop-blur-xl border">
             <span className="faq-rail bar-vivid accent-c absolute left-0 top-0 bottom-0 w-1" />
             <h2 className="text-xl font-bold mb-2 relative z-10">
               {content.closing_heading}

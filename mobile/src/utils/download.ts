@@ -43,6 +43,31 @@ export async function downloadFile(
   if (!url) return null;
 
   const name = fileNameFromUrl(url, opts.fallbackName ?? "download");
+  const downloadUrl =
+    url.includes("/media/") && !url.includes("download=")
+      ? `${url}${url.includes("?") ? "&" : "?"}download=1`
+      : url;
+
+  if (Platform.OS === "web") {
+    try {
+      const response = await fetch(downloadUrl);
+      if (!response.ok) return null;
+      const blob = await response.blob();
+      const objectUrl = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = objectUrl;
+      link.download = name;
+      link.style.display = "none";
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      setTimeout(() => URL.revokeObjectURL(objectUrl), 1500);
+      return { uri: downloadUrl, name };
+    } catch {
+      return null;
+    }
+  }
+
   const target = `${FileSystem.cacheDirectory}${name}`;
 
   try {
@@ -51,19 +76,12 @@ export async function downloadFile(
     if (url.startsWith("file://")) {
       uri = url;
     } else {
-      // Re-use an earlier download when present, so tapping Download twice
-      // does not re-fetch the same bytes.
-      const info = await FileSystem.getInfoAsync(target);
-      if (info.exists) {
-        uri = target;
-      } else {
-        const res = await FileSystem.downloadAsync(url, target);
-        if (res.status !== 200) return null;
-        uri = res.uri;
-      }
+      const res = await FileSystem.downloadAsync(downloadUrl, target);
+      if (res.status !== 200) return null;
+      uri = res.uri;
     }
 
-    if (Platform.OS !== "web" && (await Sharing.isAvailableAsync())) {
+    if (await Sharing.isAvailableAsync()) {
       await Sharing.shareAsync(uri, {
         dialogTitle: opts.dialogTitle ?? name,
         mimeType: mimeForName(name),

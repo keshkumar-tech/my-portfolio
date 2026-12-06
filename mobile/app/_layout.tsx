@@ -10,6 +10,7 @@ import { ToastProvider } from "../src/context/ToastProvider";
 import { tokenStorage } from "../src/api/tokenStorage";
 import { ThemeProvider, useTheme } from "../src/theme";
 import { ChatWidget } from "../src/components/ChatWidget";
+import { Preloader } from "../src/components/Preloader";
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -59,6 +60,7 @@ function AppShell() {
        * and the admin drawer alike.
        */}
       <ChatWidget />
+      <Preloader />
     </View>
   );
 }

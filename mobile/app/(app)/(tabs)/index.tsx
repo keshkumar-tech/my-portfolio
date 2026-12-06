@@ -1,11 +1,13 @@
 import React, { useCallback, useState } from "react";
 import {
   Image,
+  Linking,
   Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { useRouter } from "expo-router";
@@ -14,6 +16,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   certificatesApi,
   experienceApi,
+  linksApi,
   profileApi,
   projectsApi,
   resumesApi,
@@ -35,6 +38,7 @@ import {
   statusLabel,
   statusTone,
 } from "../../../src/components/ui";
+import { ResumeDownloadModal } from "../../../src/components/ResumeDownloadModal";
 import type {
   Certificate,
   Experience,
@@ -43,30 +47,54 @@ import type {
   Project,
   Resume,
   Skill,
+  SocialLink,
 } from "../../../src/types";
+
+function socialIconFor(
+  icon?: string,
+  platform?: string,
+): keyof typeof Ionicons.glyphMap {
+  const key = (icon || platform || "").toLowerCase();
+  if (key.includes("instagram")) return "logo-instagram";
+  if (key.includes("twitter") || key === "x" || key.includes("/ x"))
+    return "logo-twitter";
+  if (key.includes("linkedin")) return "logo-linkedin";
+  if (key.includes("github")) return "logo-github";
+  if (key.includes("youtube")) return "logo-youtube";
+  if (key.includes("facebook")) return "logo-facebook";
+  if (key.includes("whatsapp")) return "logo-whatsapp";
+  if (key.includes("website") || key.includes("portfolio"))
+    return "globe-outline";
+  return "link-outline";
+}
 
 /** Same editable defaults as the website's Home page. */
 const HOME_DEFAULTS = {
   hero_eyebrow: "Welcome to my portfolio",
   hero_greeting: "Hi, I'm",
-  hero_name: "Your Name",
-  hero_roles: "Full Stack Developer,React Specialist,Django Developer",
+  hero_name: "Kesh Kumar",
+  hero_roles:
+    "Full Stack Developer,Angular & React Developer,Python (Django) & MySQL,React Native Developer",
   hero_description:
-    "I build fast, scalable, and beautiful web applications from front to back â€” turning ideas into polished digital products.",
+    "Full Stack Developer with 2 years of hands-on experience (including a 6-month internship) building and maintaining production web and mobile apps using Angular, React, React Native, TypeScript, Python (Django) and MySQL.",
   about_heading: "About Me",
-  about_preview: "A quick glimpse into who I am and what I do.",
+  about_preview:
+    "Full Stack Developer with 2 years of hands-on experience, including a 6-month internship, working across Carsauda web & mobile, EBCAS, Workians, IPL QR, Bimabachat and Python automation for 8 insurer portals.",
   skills_heading: "Skills",
   experience_heading: "Experience",
   projects_heading: "Projects",
   achievements_heading: "Achievements",
   faq_heading: "Frequently Asked Questions",
   faq_subheading:
-    "The things people usually ask before we start working together.",
+    "Common questions about my experience, tech stack and recent projects.",
+  cta_heading: "Let's build something reliable together",
+  cta_text:
+    "Looking for a Full Stack Developer or want to discuss a project? Feel free to reach out.",
 };
 
 /** Bundles every Home-screen request into one loader so states stay coherent. */
 async function loadHome() {
-  const [projects, skills, experience, certs, profile, resumes, faqs] =
+  const [projects, skills, experience, certs, profile, resumes, faqs, links] =
     await Promise.all([
       projectsApi.list().catch(() => [] as Project[]),
       skillsApi.list().catch(() => [] as Skill[]),
@@ -75,14 +103,19 @@ async function loadHome() {
       profileApi.list().catch(() => [] as Profile[]),
       resumesApi.list().catch(() => [] as Resume[]),
       faqsApi.list().catch(() => [] as Faq[]),
+      linksApi.list().catch(() => [] as SocialLink[]),
     ]);
-  return { projects, skills, experience, certs, profile, resumes, faqs };
+  return { projects, skills, experience, certs, profile, resumes, faqs, links };
 }
 
 export default function HomeScreen() {
   const { colors, spacing, typography, radius } = useTheme();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const isCompact = width < 360;
+  const isTablet = width >= 720;
+  const skillItemWidth = isTablet ? "31.8%" : "47.5%";
   const { isAuthenticated } = useAuth();
   const content = useSiteContent("home", HOME_DEFAULTS);
 
@@ -101,13 +134,19 @@ export default function HomeScreen() {
   const profile = data?.profile?.[0] ?? null;
   const resumes = data?.resumes ?? [];
   const faqs = data?.faqs ?? [];
+  const links = data?.links ?? [];
 
   // Which FAQ is expanded (null = all closed). Mirrors the web accordion.
   const [openFaq, setOpenFaq] = useState<number | null>(null);
+  const [showResumeModal, setShowResumeModal] = useState(false);
 
   const avatarUrl = mediaUrl(profile?.avatar ?? null);
   const primaryResume = resumes.find((r) => r.is_primary) || resumes[0] || null;
-  const resumeUrl = mediaUrl(primaryResume?.file ?? null);
+  const resumeUrl = mediaUrl(
+    primaryResume?.file || "/media/resumes/Kesh_Kumar_Full_Stack_Developer.pdf",
+  );
+  const resumeTitle =
+    primaryResume?.title || "Kesh Kumar — Full Stack Developer Resume";
 
   const roles = content.hero_roles
     .split(",")
@@ -152,8 +191,11 @@ export default function HomeScreen() {
     <ScrollView
       style={{ backgroundColor: colors.background }}
       contentContainerStyle={{
-        paddingBottom: spacing.huge,
+        paddingBottom: spacing.xxl,
         paddingTop: insets.top + spacing.lg,
+        width: "100%",
+        maxWidth: isTablet ? 960 : undefined,
+        alignSelf: "center",
       }}
       refreshControl={
         <RefreshControl
@@ -166,7 +208,12 @@ export default function HomeScreen() {
     >
       {/* -------- Hero -------- */}
       <View style={{ paddingHorizontal: spacing.lg }}>
-        <View style={styles.heroRow}>
+        <View
+          style={[
+            styles.heroRow,
+            isCompact && { flexDirection: "column-reverse", alignItems: "flex-start" },
+          ]}
+        >
           <View style={{ flex: 1, gap: spacing.sm }}>
             <Text style={[typography.monoSm, { color: colors.accent }]}>
               {content.hero_eyebrow}
@@ -199,22 +246,18 @@ export default function HomeScreen() {
               source={{ uri: avatarUrl }}
               style={[
                 styles.avatar,
+                isTablet && { width: 120, height: 120 },
                 { borderColor: colors.accent, borderRadius: radius.pill },
               ]}
             />
           ) : null}
         </View>
 
-        {/* Hero actions, mirroring the web's "Download CV" / contact CTAs */}
+        {/* Hero actions, mirroring the web's "Download Resume" / contact CTAs */}
         <View style={[styles.heroActions, { marginTop: spacing.lg }]}>
           {resumeUrl ? (
             <Pressable
-              onPress={() =>
-                router.push({
-                  pathname: "/(app)/(tabs)/more",
-                  params: { tab: "resume" },
-                })
-              }
+              onPress={() => setShowResumeModal(true)}
               style={({ pressed }) => [
                 styles.cta,
                 {
@@ -236,13 +279,13 @@ export default function HomeScreen() {
                   { color: colors.white, fontSize: 13 },
                 ]}
               >
-                Resume
+                Download Resume
               </Text>
             </Pressable>
           ) : null}
 
           <Pressable
-            onPress={() => router.push("/(app)/(tabs)/")}
+            onPress={() => router.push("/(app)/(tabs)/contact")}
             style={({ pressed }) => [
               styles.cta,
               {
@@ -298,7 +341,12 @@ export default function HomeScreen() {
       </View>
 
       {/* -------- Stats -------- */}
-      <View style={[styles.statsRow, { padding: spacing.lg, gap: spacing.md }]}>
+      <View
+        style={[
+          styles.statsRow,
+          { paddingHorizontal: spacing.lg, paddingVertical: spacing.md, gap: spacing.md },
+        ]}
+      >
         <StatCard
           icon="briefcase-outline"
           value={profile?.years_experience ?? 0}
@@ -322,7 +370,7 @@ export default function HomeScreen() {
       {/* -------- About preview -------- */}
       {/* Photo + a real paragraph + live facts, so the section reads as an
           introduction rather than a single link. */}
-      <View style={{ paddingHorizontal: spacing.lg, marginTop: spacing.xxl }}>
+      <View style={{ paddingHorizontal: spacing.lg, marginTop: spacing.xl }}>
         <SectionTitle title={content.about_heading} />
         <Card variant="vivid" accentIndex={0} style={{ gap: spacing.md }}>
           <View style={styles.aboutRow}>
@@ -345,7 +393,7 @@ export default function HomeScreen() {
 
             <View style={{ flex: 1, gap: 2 }}>
               <Text style={[typography.h4, { color: colors.text }]}>
-                {profile?.full_name || "Your Name"}
+                {profile?.full_name || "Kesh Kumar"}
               </Text>
               <Text style={[typography.caption, { color: colors.accent }]}>
                 {(content.hero_roles || "Full Stack Developer").split(",")[0].trim()}
@@ -394,7 +442,7 @@ export default function HomeScreen() {
       </View>
 
       {/* -------- Skills preview -------- */}
-      <View style={{ paddingHorizontal: spacing.lg, marginTop: spacing.xxl }}>
+      <View style={{ paddingHorizontal: spacing.lg, marginTop: spacing.xl }}>
         <SectionTitle
           title={content.skills_heading}
           right={
@@ -403,7 +451,7 @@ export default function HomeScreen() {
               hitSlop={8}
             >
               <Text style={[typography.bodySm, { color: colors.accent }]}>
-                See all â†’
+                See all →
               </Text>
             </Pressable>
           }
@@ -412,7 +460,7 @@ export default function HomeScreen() {
           {skills.map((s, i) => (
             <Card
               key={s.id}
-              style={styles.gridItem}
+              style={[styles.gridItem, { width: skillItemWidth }]}
               variant="vivid"
               accentIndex={i}
             >
@@ -444,7 +492,7 @@ export default function HomeScreen() {
       </View>
 
       {/* -------- Experience preview -------- */}
-      <View style={{ paddingHorizontal: spacing.lg, marginTop: spacing.xxl }}>
+      <View style={{ paddingHorizontal: spacing.lg, marginTop: spacing.xl }}>
         <SectionTitle
           title={content.experience_heading}
           right={
@@ -453,18 +501,18 @@ export default function HomeScreen() {
               hitSlop={8}
             >
               <Text style={[typography.bodySm, { color: colors.accent }]}>
-                Full â†’
+                Full →
               </Text>
             </Pressable>
           }
         />
-        <View style={{ gap: spacing.md }}>
+        <View style={isTablet ? styles.tabletGrid : { gap: spacing.md }}>
           {experience.map((e, i) => (
             <Card
               key={e.id}
               variant="vivid"
               accentIndex={i}
-              style={{ gap: spacing.xs }}
+              style={[{ gap: spacing.xs }, isTablet && { width: "48.8%" }]}
             >
               <View style={styles.rowBetween}>
                 <Text style={[typography.monoXs, { color: colors.accent }]}>
@@ -479,7 +527,7 @@ export default function HomeScreen() {
                 {e.company}
               </Text>
               <Text style={[typography.monoXs, { color: colors.muted }]}>
-                {e.start_date} â€” {e.is_current ? "Present" : e.end_date}
+                {e.start_date} — {e.is_current ? "Present" : e.end_date}
               </Text>
             </Card>
           ))}
@@ -487,7 +535,7 @@ export default function HomeScreen() {
       </View>
 
       {/* -------- Projects preview -------- */}
-      <View style={{ paddingHorizontal: spacing.lg, marginTop: spacing.xxl }}>
+      <View style={{ paddingHorizontal: spacing.lg, marginTop: spacing.xl }}>
         <SectionTitle
           title={content.projects_heading}
           right={
@@ -496,52 +544,68 @@ export default function HomeScreen() {
               hitSlop={8}
             >
               <Text style={[typography.bodySm, { color: colors.accent }]}>
-                All â†’
+                All →
               </Text>
             </Pressable>
           }
         />
-        <View style={{ gap: spacing.md }}>
-          {projects.slice(0, 4).map((p, i) => (
-            <Pressable
-              key={p.id}
-              onPress={() => router.push("/(app)/(tabs)/projects")}
-            >
-              <Card variant="vivid" accentIndex={i} style={{ gap: spacing.sm }}>
-                <View style={styles.rowBetween}>
-                  <AccentIcon accentIndex={i} size={28} letter={String(i + 1)} />
-                  <Badge
-                    label={statusLabel(p.status)}
-                    tone={statusTone(p.status)}
-                  />
-                </View>
-                <Text style={[typography.h4, { color: colors.text }]}>
-                  {p.title}
-                </Text>
-                <Text
-                  style={[typography.bodySm, { color: colors.muted }]}
-                  numberOfLines={2}
-                >
-                  {p.description}
-                </Text>
-                {p.tech_stack ? (
-                  <View style={styles.techWrap}>
-                    {p.tech_stack
-                      .split(",")
-                      .slice(0, 3)
-                      .map((t: string) => (
-                        <Badge key={t} label={t.trim()} />
-                      ))}
+        <View style={isTablet ? styles.tabletGrid : { gap: spacing.md }}>
+          {projects.slice(0, 4).map((p, i) => {
+            const thumbUri = mediaUrl(p.thumbnail);
+            return (
+              <Pressable
+                key={p.id}
+                onPress={() => router.push("/(app)/(tabs)/projects")}
+                style={isTablet ? { width: "48.8%" } : undefined}
+              >
+                <Card variant="vivid" accentIndex={i} padded={false}>
+                  {thumbUri ? (
+                    <Image
+                      source={{ uri: thumbUri }}
+                      style={[
+                        styles.projectThumb,
+                        { backgroundColor: colors.surface },
+                      ]}
+                      resizeMode="cover"
+                    />
+                  ) : null}
+                  <View style={{ padding: spacing.lg, gap: spacing.sm }}>
+                    <View style={styles.rowBetween}>
+                      <AccentIcon accentIndex={i} size={28} letter={String(i + 1)} />
+                      <Badge
+                        label={statusLabel(p.status)}
+                        tone={statusTone(p.status)}
+                      />
+                    </View>
+                    <Text style={[typography.h4, { color: colors.text }]}>
+                      {p.title}
+                    </Text>
+                    <Text
+                      style={[typography.bodySm, { color: colors.muted }]}
+                      numberOfLines={2}
+                    >
+                      {p.description}
+                    </Text>
+                    {p.tech_stack ? (
+                      <View style={styles.techWrap}>
+                        {p.tech_stack
+                          .split(",")
+                          .slice(0, 3)
+                          .map((t: string) => (
+                            <Badge key={t} label={t.trim()} />
+                          ))}
+                      </View>
+                    ) : null}
                   </View>
-                ) : null}
-              </Card>
-            </Pressable>
-          ))}
+                </Card>
+              </Pressable>
+            );
+          })}
         </View>
       </View>
 
       {/* -------- Achievements preview -------- */}
-      <View style={{ paddingHorizontal: spacing.lg, marginTop: spacing.xxl }}>
+      <View style={{ paddingHorizontal: spacing.lg, marginTop: spacing.xl }}>
         <SectionTitle
           title={content.achievements_heading}
           right={
@@ -550,65 +614,100 @@ export default function HomeScreen() {
               hitSlop={8}
             >
               <Text style={[typography.bodySm, { color: colors.accent }]}>
-                See all â†’
+                See all →
               </Text>
             </Pressable>
           }
         />
-        <View style={{ gap: spacing.md }}>
+        <View style={isTablet ? styles.tabletGrid : { gap: spacing.md }}>
           {certs.map((c, i) => {
             const uri = mediaUrl(c.image);
             return (
-              <Card key={c.id} variant="vivid" accentIndex={i} padded={false}>
-                <View
-                  style={{
-                    flexDirection: "row",
-                    gap: spacing.md,
-                    alignItems: "center",
-                  }}
-                >
+              <Pressable
+                key={c.id}
+                onPress={() => router.push("/(app)/(tabs)/achievements")}
+                style={isTablet ? { width: "48.8%" } : undefined}
+              >
+                <Card variant="vivid" accentIndex={i} padded={false}>
                   {uri ? (
                     <Image
                       source={{ uri }}
                       style={[
-                        styles.certThumb,
+                        styles.certBanner,
                         { backgroundColor: colors.surface },
                       ]}
                       resizeMode="cover"
                     />
                   ) : null}
-                  <View
-                    style={{
-                      flex: 1,
-                      paddingVertical: spacing.md,
-                      paddingRight: spacing.md,
-                    }}
-                  >
+                  <View style={{ padding: spacing.lg, gap: 4 }}>
                     <Text
                       style={[typography.bodyStrong, { color: colors.text }]}
                       numberOfLines={2}
                     >
                       {c.title}
                     </Text>
+                    {c.description ? (
+                      <Text
+                        style={[typography.caption, { color: colors.accent }]}
+                        numberOfLines={2}
+                      >
+                        {c.description}
+                      </Text>
+                    ) : null}
                     <Text
                       style={[
-                        typography.caption,
+                        typography.monoXs,
                         { color: colors.muted, marginTop: 2 },
                       ]}
                     >
                       {c.date}
                     </Text>
                   </View>
-                </View>
-              </Card>
+                </Card>
+              </Pressable>
             );
           })}
         </View>
       </View>
 
+      {/* -------- Connect & Socials -------- */}
+      {links.length > 0 && (
+        <View style={{ paddingHorizontal: spacing.lg, marginTop: spacing.xl }}>
+          <SectionTitle title="Connect & Socials" />
+          <View style={styles.socialWrap}>
+            {links.map((link) => (
+              <Pressable
+                key={link.id}
+                onPress={() => Linking.openURL(link.url).catch(() => {})}
+                accessibilityRole="link"
+                accessibilityLabel={link.platform}
+                style={({ pressed }) => [
+                  styles.socialChip,
+                  {
+                    backgroundColor: colors.surface,
+                    borderColor: colors.border,
+                    borderRadius: radius.pill,
+                    opacity: pressed ? 0.8 : 1,
+                  },
+                ]}
+              >
+                <Ionicons
+                  name={socialIconFor(link.icon, link.platform)}
+                  size={16}
+                  color={colors.accent}
+                />
+                <Text style={[typography.bodySm, { color: colors.text }]}>
+                  {link.platform}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+      )}
+
       {/* -------- FAQs (tap a question to reveal its answer) -------- */}
       {faqs.length > 0 && (
-        <View style={{ paddingHorizontal: spacing.lg, marginTop: spacing.xxl }}>
+        <View style={{ paddingHorizontal: spacing.lg, marginTop: spacing.xl }}>
           <SectionTitle
             title={content.faq_heading}
             subtitle={content.faq_subheading}
@@ -658,7 +757,93 @@ export default function HomeScreen() {
           </View>
         </View>
       )}
+
+      {/* -------- Closing CTA Card -------- */}
+      <View style={{ paddingHorizontal: spacing.lg, marginTop: spacing.xl }}>
+        <Card variant="vivid" accentIndex={0} padded={false}>
+          <Image
+            source={{ uri: mediaUrl("/media/site/cta-workspace.jpg")! }}
+            style={[styles.ctaBanner, { backgroundColor: colors.surface }]}
+            resizeMode="cover"
+          />
+          <View style={{ padding: spacing.lg, gap: spacing.sm, alignItems: "center" }}>
+            <Text
+              style={[
+                typography.h3,
+                { color: colors.text, textAlign: "center" },
+              ]}
+            >
+              {content.cta_heading}
+            </Text>
+            <Text
+              style={[
+                typography.bodySm,
+                { color: colors.muted, textAlign: "center", lineHeight: 21 },
+              ]}
+            >
+              {content.cta_text}
+            </Text>
+            <View style={[styles.ctaButtonsRow, { marginTop: spacing.sm }]}>
+              <Pressable
+                onPress={() => router.push("/(app)/(tabs)/contact")}
+                style={({ pressed }) => [
+                  styles.cta,
+                  {
+                    backgroundColor: colors.gradientFrom,
+                    borderRadius: radius.pill,
+                    opacity: pressed ? 0.85 : 1,
+                  },
+                ]}
+                accessibilityRole="button"
+              >
+                <Ionicons name="mail-outline" size={16} color={colors.white} />
+                <Text
+                  style={[
+                    typography.bodyStrong,
+                    { color: colors.white, fontSize: 13 },
+                  ]}
+                >
+                  Send a message
+                </Text>
+              </Pressable>
+              <Pressable
+                onPress={() => router.push("/(app)/(tabs)/projects")}
+                style={({ pressed }) => [
+                  styles.cta,
+                  {
+                    borderColor: colors.borderStrong,
+                    borderWidth: StyleSheet.hairlineWidth,
+                    borderRadius: radius.pill,
+                    opacity: pressed ? 0.85 : 1,
+                  },
+                ]}
+                accessibilityRole="button"
+              >
+                <Ionicons
+                  name="folder-open-outline"
+                  size={16}
+                  color={colors.text}
+                />
+                <Text
+                  style={[
+                    typography.bodyStrong,
+                    { color: colors.text, fontSize: 13 },
+                  ]}
+                >
+                  See my work
+                </Text>
+              </Pressable>
+            </View>
+          </View>
+        </Card>
+      </View>
     </ScrollView>
+    <ResumeDownloadModal
+      visible={showResumeModal}
+      resumeUrl={resumeUrl}
+      resumeTitle={resumeTitle}
+      onClose={() => setShowResumeModal(false)}
+    />
     </View>
   );
 }
@@ -703,39 +888,6 @@ function StatCard({
   );
 }
 
-function Section({
-  title,
-  subtitle,
-  onPress,
-  linkLabel,
-}: {
-  title: string;
-  subtitle: string;
-  onPress: () => void;
-  linkLabel: string;
-}) {
-  const { colors, spacing, typography } = useTheme();
-  return (
-    <View style={{ paddingHorizontal: spacing.lg, marginTop: spacing.xxl }}>
-      <SectionTitle title={title} />
-      <Text
-        style={[typography.bodySm, { color: colors.muted, lineHeight: 21 }]}
-      >
-        {subtitle}
-      </Text>
-      <Pressable
-        onPress={onPress}
-        hitSlop={8}
-        style={{ marginTop: spacing.md }}
-      >
-        <Text style={[typography.bodySm, { color: colors.accent }]}>
-          {linkLabel} â†’
-        </Text>
-      </Pressable>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   heroRow: { flexDirection: "row", gap: 16, alignItems: "flex-start" },
@@ -758,6 +910,7 @@ const styles = StyleSheet.create({
   },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
   gridItem: { width: "47.5%", flexGrow: 1 },
+  tabletGrid: { flexDirection: "row", flexWrap: "wrap", gap: 14 },
   rowBetween: {
     flexDirection: "row",
     alignItems: "center",
@@ -765,10 +918,42 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   techWrap: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
-  certThumb: { width: 76, height: 76 },
+  projectThumb: { width: "100%", aspectRatio: 16 / 10 },
+  certBanner: { width: "100%", aspectRatio: 16 / 10 },
+  socialWrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  socialChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 13,
+    paddingVertical: 8,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  aboutRow: { flexDirection: "row", alignItems: "center", gap: 12 },
+  aboutPhoto: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    borderWidth: 2,
+  },
+  aboutPhotoEmpty: { alignItems: "center", justifyContent: "center" },
+  aboutFacts: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  aboutLink: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingTop: 4,
+  },
   faqHeader: {
     flexDirection: "row",
     alignItems: "center",
+    gap: 10,
+  },
+  ctaBanner: { width: "100%", aspectRatio: 16 / 9 },
+  ctaButtonsRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "center",
     gap: 10,
   },
 });

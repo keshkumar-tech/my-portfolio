@@ -5,6 +5,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
@@ -28,21 +29,35 @@ import type { Profile, SocialLink } from "../../../src/types";
 const CONTACT_DEFAULTS = {
   heading: "Get In Touch",
   subheading:
-    "Have a project in mind or just want to say hi? Reach out anytime.",
+    "Based in Faridabad, Haryana — open to Full Stack Developer roles and project collaborations.",
 };
+
+function socialIconFor(
+  icon?: string,
+  platform?: string,
+): keyof typeof Ionicons.glyphMap {
+  const key = (icon || platform || "").toLowerCase();
+  if (key.includes("instagram")) return "logo-instagram";
+  if (key.includes("twitter") || key === "x" || key.includes("/ x"))
+    return "logo-twitter";
+  if (key.includes("linkedin")) return "logo-linkedin";
+  if (key.includes("github")) return "logo-github";
+  if (key.includes("youtube")) return "logo-youtube";
+  if (key.includes("facebook")) return "logo-facebook";
+  if (key.includes("whatsapp")) return "logo-whatsapp";
+  if (key.includes("website") || key.includes("portfolio"))
+    return "globe-outline";
+  return "link-outline";
+}
 
 /**
  * Contact page — mobile equivalent of `/contact`.
- *
- * Shows the same profile details and social links, and keeps the same message
- * form. Like the website, the form is a local draft (the site itself does not
- * post to a backend endpoint yet), so we surface the same "ready to send"
- * state and additionally offer one-tap email/phone/social handoff — which is
- * the more useful native behaviour.
  */
 export default function ContactScreen() {
   const { colors, spacing, typography, radius } = useTheme();
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const isTablet = width >= 720;
 
   // Matches the website's floating WhatsApp shortcut — same number.
   const WHATSAPP_NUMBER = "919569648077";
@@ -83,8 +98,6 @@ export default function ContactScreen() {
 
     setSending(true);
     try {
-      // The backend stores the message and mirrors it to WhatsApp, so the
-      // owner is notified on their phone exactly like the website form.
       const result = await contactApi.send({
         name: form.name.trim(),
         phone: form.phone.trim(),
@@ -93,14 +106,10 @@ export default function ContactScreen() {
       toast.success(result.detail || "Thanks! Your message has been received.");
       setForm({ name: "", phone: "", message: "" });
 
-      // If WhatsApp delivery was not configured server-side, offer the direct
-      // wa.me route so the message still reaches the owner.
       if (!result.whatsapp_sent && result.whatsapp_link) {
         Linking.openURL(result.whatsapp_link).catch(() => {});
       }
     } catch (err) {
-      // `http` already converts failures into an ApiError carrying a
-      // display-ready message, so there is nothing to unpack here.
       const detail = err instanceof Error ? err.message : "";
       toast.error(detail || "Could not send your message. Please try WhatsApp.");
     } finally {
@@ -139,8 +148,8 @@ export default function ContactScreen() {
     );
   }
 
-  const email = profile?.email || "you@example.com";
-  const phone = profile?.phone || "";
+  const email = profile?.email || "skeshkumar918@gmail.com";
+  const phone = profile?.phone || "+91 9569648077";
 
   return (
     <ScrollView
@@ -150,6 +159,9 @@ export default function ContactScreen() {
         paddingTop: insets.top + spacing.lg,
         paddingBottom: spacing.huge,
         gap: spacing.xl,
+        width: "100%",
+        maxWidth: isTablet ? 780 : undefined,
+        alignSelf: "center",
       }}
       keyboardShouldPersistTaps="handled"
     >
@@ -160,11 +172,7 @@ export default function ContactScreen() {
         <ContactRow
           icon="mail-outline"
           label={email}
-          onPress={
-            profile?.email
-              ? () => Linking.openURL(`mailto:${profile.email}`).catch(() => {})
-              : undefined
-          }
+          onPress={() => Linking.openURL(`mailto:${email}`).catch(() => {})}
         />
         <ContactRow
           icon="call-outline"
@@ -177,7 +185,7 @@ export default function ContactScreen() {
         />
         <ContactRow
           icon="location-outline"
-          label={profile?.location || "India"}
+          label={profile?.location || "Faridabad, Haryana"}
         />
         {profile?.github ? (
           <ContactRow
@@ -218,7 +226,11 @@ export default function ContactScreen() {
                   },
                 ]}
               >
-                <Ionicons name="link-outline" size={16} color={colors.accent} />
+                <Ionicons
+                  name={socialIconFor(link.icon, link.platform)}
+                  size={16}
+                  color={colors.accent}
+                />
                 <Text style={[typography.bodySm, { color: colors.text }]}>
                   {link.platform}
                 </Text>

@@ -4,6 +4,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -16,10 +17,9 @@ import {
   Card,
   EmptyState,
   ErrorState,
-  ListSkeleton,
+  ExperienceListSkeleton,
   SectionTitle,
 } from "../../../src/components/ui";
-import type { Experience } from "../../../src/types";
 
 const EXPERIENCE_DEFAULTS = {
   heading: "Work Experience",
@@ -28,8 +28,10 @@ const EXPERIENCE_DEFAULTS = {
 
 /** Experience page — mobile equivalent of `/experience`. */
 export default function ExperienceScreen() {
-  const { colors, spacing, typography, radius } = useTheme();
+  const { colors, spacing, typography } = useTheme();
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const isTablet = width >= 720;
   const content = useSiteContent("experience", EXPERIENCE_DEFAULTS);
 
   const { data, loading, error, isNetworkError, refresh, loaded } = useAsync(
@@ -41,15 +43,17 @@ export default function ExperienceScreen() {
 
   if (loading && !loaded) {
     return (
-      <View
-        style={[
-          styles.flex,
-          { backgroundColor: colors.background, padding: spacing.lg },
-        ]}
+      <ScrollView
+        style={[styles.flex, { backgroundColor: colors.background }]}
+        contentContainerStyle={{
+          padding: spacing.lg,
+          paddingTop: insets.top + spacing.lg,
+          paddingBottom: spacing.huge,
+        }}
+        scrollEnabled={false}
       >
-        <View style={{ height: insets.top + spacing.lg }} />
-        <ListSkeleton count={3} height={110} />
-      </View>
+        <ExperienceListSkeleton variant="public" count={3} />
+      </ScrollView>
     );
   }
 
@@ -78,6 +82,9 @@ export default function ExperienceScreen() {
         paddingTop: insets.top + spacing.lg,
         paddingBottom: spacing.huge,
         gap: spacing.lg,
+        width: "100%",
+        maxWidth: isTablet ? 860 : undefined,
+        alignSelf: "center",
       }}
       refreshControl={
         <RefreshControl

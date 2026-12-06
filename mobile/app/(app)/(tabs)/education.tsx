@@ -4,6 +4,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -36,6 +37,8 @@ function periodOf(item: Education): string {
 export default function EducationScreen() {
   const { colors, spacing, typography, radius } = useTheme();
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const isTablet = width >= 720;
   const content = useSiteContent("education", EDUCATION_DEFAULTS);
 
   const { data, loading, error, isNetworkError, refresh, loaded } = useAsync(
@@ -84,6 +87,9 @@ export default function EducationScreen() {
         paddingTop: insets.top + spacing.lg,
         paddingBottom: spacing.huge,
         gap: spacing.lg,
+        width: "100%",
+        maxWidth: isTablet ? 860 : undefined,
+        alignSelf: "center",
       }}
       refreshControl={
         <RefreshControl

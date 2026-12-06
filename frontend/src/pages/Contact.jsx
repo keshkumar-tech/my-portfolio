@@ -9,10 +9,10 @@ import { WHATSAPP_NUMBER, WHATSAPP_DISPLAY } from '../components/WhatsAppButton'
 
 const CONTACT_DEFAULTS = {
   heading: 'Get In Touch',
-  subheading: 'Have a project in mind or just want to say hi? Reach out anytime.',
+  subheading: 'Based in Faridabad, Haryana — open to Full Stack Developer roles and project collaborations.',
   form_note: 'Leave your name, WhatsApp number and a short message — I usually reply within a day.',
   success_message: "Thanks! Your message is on its way — I'll get back to you shortly.",
-  availability: 'Currently available for freelance work and full-time opportunities.',
+  availability: 'Full Stack Developer · Faridabad, Haryana · +91 9569648077',
 };
 
 export default function Contact() {
@@ -63,7 +63,7 @@ export default function Contact() {
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-6 pt-32 pb-20 grid md:grid-cols-2 gap-16">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-24 md:pt-28 pb-10 sm:pb-12 grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-14">
       <Reveal>
         <h1 className="text-3xl md:text-4xl font-bold mb-2">{content.heading}</h1>
         <span className="headline-bar mb-3" />
@@ -77,23 +77,26 @@ export default function Contact() {
           )}`}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center gap-3 rounded-full px-5 py-3 mb-8 bg-[#25D366] text-white font-semibold shadow-lg shadow-[#25D366]/30 hover:scale-105 active:scale-95 transition-transform"
+          className="inline-flex w-full sm:w-auto items-center justify-center gap-3 rounded-full px-5 py-3 mb-8 bg-[#25D366] text-white font-semibold shadow-lg shadow-[#25D366]/30 hover:scale-105 active:scale-95 transition-transform text-sm sm:text-base"
         >
-          <FaWhatsapp size={20} />
-          Chat on WhatsApp — {WHATSAPP_DISPLAY}
+          <FaWhatsapp size={20} className="shrink-0" />
+          <span>Chat on WhatsApp — {WHATSAPP_DISPLAY}</span>
         </a>
         <div className="space-y-4">
-          <div className="flex items-center gap-3 text-light/90"><Mail className="text-accent" size={20} /> {profile?.email || 'you@example.com'}</div>
-          <div className="flex items-center gap-3 text-light/90">
-            <Phone className="text-accent" size={20} />{" "}
-            {profile?.phone || "+91 00000 00000"}
+          <div className="flex items-center gap-3 text-light/90 min-w-0">
+            <Mail className="text-accent shrink-0" size={20} />
+            <span className="min-w-0 break-all">{profile?.email || 'skeshkumar918@gmail.com'}</span>
           </div>
-          <div className="flex items-center gap-3 text-light/90">
-            <MapPin className="text-accent" size={20} />{" "}
-            {profile?.location || "India"}
+          <div className="flex items-center gap-3 text-light/90 min-w-0">
+            <Phone className="text-accent shrink-0" size={20} />
+            <span>{profile?.phone || "+91 9569648077"}</span>
+          </div>
+          <div className="flex items-center gap-3 text-light/90 min-w-0">
+            <MapPin className="text-accent shrink-0" size={20} />
+            <span>{profile?.location || "Faridabad, Haryana"}</span>
           </div>
         </div>
-        <div className="flex gap-4 mt-8">
+        <div className="flex flex-wrap gap-3 sm:gap-4 mt-8">
           {links.length ? (
             links.map((l) => {
               const Icon = iconForPlatform(l.icon);
@@ -104,6 +107,7 @@ export default function Contact() {
                   target="_blank"
                   rel="noreferrer"
                   title={l.platform}
+                  aria-label={l.platform}
                   className="glass rounded-full p-3 hover:text-accent transition-colors"
                 >
                   <Icon size={18} />
@@ -112,10 +116,10 @@ export default function Contact() {
             })
           ) : (
             <>
-              <a href="#" className="glass rounded-full p-3 hover:text-accent">
+              <a href="https://github.com/keshkumar-tech" target="_blank" rel="noreferrer" aria-label="GitHub" className="glass rounded-full p-3 hover:text-accent">
                 <FaGithub size={18} />
               </a>
-              <a href="#" className="glass rounded-full p-3 hover:text-accent">
+              <a href="https://linkedin.com/in/kesh-kumar-2658b927a" target="_blank" rel="noreferrer" aria-label="LinkedIn" className="glass rounded-full p-3 hover:text-accent">
                 <FaLinkedin size={18} />
               </a>
             </>
@@ -124,7 +128,7 @@ export default function Contact() {
       </Reveal>
 
       <Reveal delay={0.15}>
-        <form onSubmit={submit} className="glass rounded-2xl p-8 space-y-4">
+        <form onSubmit={submit} className="glass rounded-2xl p-5 sm:p-8 space-y-4">
           <p className="text-muted text-sm pb-1">{content.form_note}</p>
           <input
             required

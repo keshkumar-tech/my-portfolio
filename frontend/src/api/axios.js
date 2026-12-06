@@ -9,8 +9,7 @@ import axios from 'axios';
 // single Vercel deployment where the frontend and Django API share one domain
 // (see vercel.json rewrites).
 export const API_BASE =
-  import.meta.env.VITE_API_URL ||
-  (import.meta.env.PROD ? '/api' : 'http://127.0.0.1:8000/api');
+  import.meta.env.VITE_API_URL || '/api';
 
 const api = axios.create({ baseURL: API_BASE });
 

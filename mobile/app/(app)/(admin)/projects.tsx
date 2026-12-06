@@ -6,6 +6,7 @@ import {
   Linking,
   Pressable,
   RefreshControl,
+  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -31,9 +32,9 @@ import {
   ErrorState,
   FilePickerField,
   Input,
-  ListSkeleton,
   Pagination,
   PillTabs,
+  ProjectListSkeleton,
   SearchBar,
   SectionTitle,
   TextArea,
@@ -450,14 +451,16 @@ export default function AdminProjects() {
 
   if (loading && !loaded) {
     return (
-      <View
-        style={[
-          styles.flex,
-          { backgroundColor: colors.background, padding: spacing.lg },
-        ]}
+      <ScrollView
+        style={[styles.flex, { backgroundColor: colors.background }]}
+        contentContainerStyle={{
+          padding: spacing.lg,
+          paddingBottom: spacing.huge,
+        }}
+        scrollEnabled={false}
       >
-        <ListSkeleton count={4} height={200} />
-      </View>
+        <ProjectListSkeleton variant="admin" count={3} />
+      </ScrollView>
     );
   }
 

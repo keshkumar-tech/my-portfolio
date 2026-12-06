@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react";
 import api, { API_BASE } from "../../api/axios";
-import { Plus, Trash2, FileText, Star } from "lucide-react";
+import { Plus, Trash2, FileText, Star, Download } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
+import ResumeDownloadModal from "../../components/ResumeDownloadModal";
 
 export default function ResumeManager() {
   const [resumes, setResumes] = useState([]);
   const [title, setTitle] = useState("");
   const [file, setFile] = useState(null);
+  const [pendingDownload, setPendingDownload] = useState(null);
   const { isViewer } = useAuth();
 
   const load = () =>
@@ -99,25 +101,37 @@ export default function ResumeManager() {
                 )}
               </div>
             </div>
-            {!isViewer && (
-              <div className="flex items-center gap-3">
-                {!r.is_primary && (
-                  <button
-                    onClick={() => makePrimary(r.id)}
-                    title="Set primary"
-                    className="text-light/50 hover:text-yellow-400"
-                  >
-                    <Star size={17} />
-                  </button>
-                )}
+            <div className="flex items-center gap-3">
+              {r.file && (
                 <button
-                  onClick={() => remove(r.id)}
-                  className="icon-action icon-action-danger text-light/50"
+                  type="button"
+                  onClick={() => setPendingDownload(r)}
+                  title="Download Resume PDF"
+                  className="icon-action text-light/70 hover:text-accent"
                 >
-                  <Trash2 size={17} />
+                  <Download size={17} />
                 </button>
-              </div>
-            )}
+              )}
+              {!isViewer && (
+                <>
+                  {!r.is_primary && (
+                    <button
+                      onClick={() => makePrimary(r.id)}
+                      title="Set primary"
+                      className="text-light/50 hover:text-yellow-400"
+                    >
+                      <Star size={17} />
+                    </button>
+                  )}
+                  <button
+                    onClick={() => remove(r.id)}
+                    className="icon-action icon-action-danger text-light/50"
+                  >
+                    <Trash2 size={17} />
+                  </button>
+                </>
+              )}
+            </div>
           </div>
         ))}
         {resumes.length === 0 && (
@@ -126,6 +140,13 @@ export default function ResumeManager() {
           </p>
         )}
       </div>
+
+      <ResumeDownloadModal
+        open={Boolean(pendingDownload)}
+        onClose={() => setPendingDownload(null)}
+        resumeUrl={fileUrl(pendingDownload?.file)}
+        resumeTitle={pendingDownload?.title}
+      />
     </div>
   );
 }

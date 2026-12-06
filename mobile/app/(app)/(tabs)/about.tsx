@@ -1,38 +1,55 @@
-import React from "react";
-import { Image, ScrollView, StyleSheet, Text, View } from "react-native";
+import React, { useState } from "react";
+import { Image, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { profileApi } from "../../../src/api";
+import { profileApi, resumesApi } from "../../../src/api";
 import { mediaUrl } from "../../../src/config/env";
 import { useAsync } from "../../../src/hooks/useAsync";
 import { useSiteContent } from "../../../src/hooks/useSiteContent";
 import { useTheme } from "../../../src/theme";
-import { Card, ListSkeleton, ErrorState } from "../../../src/components/ui";
-import type { Profile } from "../../../src/types";
+import { Button, Card, ListSkeleton, ErrorState } from "../../../src/components/ui";
+import { ResumeDownloadModal } from "../../../src/components/ResumeDownloadModal";
+import type { Profile, Resume } from "../../../src/types";
 
 const ABOUT_DEFAULTS = {
   page_heading: "About Me",
-  intro_line: "I am a Full Stack Developer",
+  intro_line: "Full Stack Developer | Angular, React, Python (Django), MySQL",
   paragraph_1:
-    "I'm a passionate Full Stack Developer with hands-on experience building modern, scalable web applications using React, Django, and MySQL. I enjoy turning complex problems into clean, intuitive digital products — from pixel-perfect interfaces to robust backend architecture.",
+    "I'm Kesh Kumar, a Full Stack Developer with 2 years of hands-on experience (including a 6-month internship) building and maintaining production web and mobile applications using Angular, React, React Native, TypeScript, Python (Django), PHP and MySQL.",
   paragraph_2:
-    "My approach blends strong engineering fundamentals with an eye for design, ensuring every project I ship is both performant and a pleasure to use. I'm constantly exploring new tools and best practices to stay ahead of the curve in a fast-moving industry.",
+    "At Vartulz Technologies Pvt. Ltd. (Mar 2025 – Present), I work across 5 live client projects — Carsauda (web & mobile, 1.3 lakh+ vehicle listings and 880+ individual users), EBCAS Government Portal, Workians Reality, IPL QR Code System and Bimabachat — validating features with manual and Playwright testing, shipping via GitLab branch workflows, and building Python automation for 8 insurer portals.",
   paragraph_3:
-    "Beyond code, I care deeply about collaboration, clear communication, and delivering real value to the people I build for — whether that's a startup founder, a small business, or a large team.",
+    "Previously, during my 6-month internship at Urgent IT Solution (Apr 2024 – Oct 2024), I built 4 client websites from scratch deployed on cPanel and handled on-page SEO ranking the site in the top 3 in Noida. B.Tech CSE, AKTU Lucknow (2025, CGPA: 7.99).",
 };
 
 /** About page — mobile equivalent of `/about`. */
 export default function AboutScreen() {
   const { colors, spacing, typography, radius } = useTheme();
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const isTablet = width >= 720;
   const content = useSiteContent("about", ABOUT_DEFAULTS);
+  const [showResumeModal, setShowResumeModal] = useState(false);
 
   const { data, loading, error, isNetworkError, refresh, loaded } = useAsync(
-    () => profileApi.list().catch(() => [] as Profile[]),
+    async () => {
+      const [profiles, resumes] = await Promise.all([
+        profileApi.list().catch(() => [] as Profile[]),
+        resumesApi.list().catch(() => [] as Resume[]),
+      ]);
+      return { profile: profiles[0] ?? null, resumes };
+    },
     [],
   );
 
-  const profile = data?.[0] ?? null;
+  const profile = data?.profile ?? null;
+  const resumes = data?.resumes ?? [];
+  const primaryResume = resumes.find((r) => r.is_primary) || resumes[0] || null;
+  const resumeUrl = mediaUrl(
+    primaryResume?.file || "/media/resumes/Kesh_Kumar_Full_Stack_Developer.pdf",
+  );
+  const resumeTitle =
+    primaryResume?.title || "Kesh Kumar — Full Stack Developer Resume";
   const avatarUrl = mediaUrl(profile?.avatar ?? null);
 
   if (loading && !loaded) {
@@ -74,6 +91,9 @@ export default function AboutScreen() {
         paddingTop: insets.top + spacing.xl,
         paddingBottom: spacing.huge,
         gap: spacing.xl,
+        width: "100%",
+        maxWidth: isTablet ? 860 : undefined,
+        alignSelf: "center",
       }}
     >
       {/* Profile card (web uses a tilting gradient card; here a gradient border) */}
@@ -116,7 +136,7 @@ export default function AboutScreen() {
             )}
           </View>
           <Text style={[typography.h2, { color: colors.text }]}>
-            {profile?.full_name || "Your Name"}
+            {profile?.full_name || "Kesh Kumar"}
           </Text>
           <Text style={[typography.monoSm, { color: colors.accent }]}>
             {profile?.tagline || content.intro_line}
@@ -133,6 +153,15 @@ export default function AboutScreen() {
                 {profile.location}
               </Text>
             </View>
+          ) : null}
+
+          {resumeUrl ? (
+            <Button
+              label="Download Resume"
+              icon="download-outline"
+              onPress={() => setShowResumeModal(true)}
+              style={{ marginTop: spacing.xs }}
+            />
           ) : null}
         </Card>
       </View>
@@ -184,6 +213,13 @@ export default function AboutScreen() {
           ) : null}
         </Card>
       ) : null}
+
+      <ResumeDownloadModal
+        visible={showResumeModal}
+        resumeUrl={resumeUrl}
+        resumeTitle={resumeTitle}
+        onClose={() => setShowResumeModal(false)}
+      />
     </ScrollView>
   );
 }

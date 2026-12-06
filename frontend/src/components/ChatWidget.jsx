@@ -47,8 +47,18 @@ function MessageText({ text }) {
 export default function ChatWidget() {
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState([
-    { role: 'assistant', content: "Hi! 👋 Ask me anything about my skills, experience, or projects — I'll do my best to answer." },
+    {
+      role: 'assistant',
+      content: "Hi! 👋 Ask me anything from Kesh's portfolio — projects, skills, experience, education, or contact info.",
+    },
   ]);
+
+  const quickPrompts = [
+    'Tell me about your projects',
+    'What skills do you work with?',
+    'Work experience summary',
+    'How can I contact Kesh?',
+  ];
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   // Voice replies are on by default: once the visitor has spoken a question,
@@ -131,7 +141,7 @@ export default function ChatWidget() {
         card belongs. Only the LAUNCHER moved to the top (see below), so the
         two are siblings rather than one anchored column.
       */}
-      <div className="fixed bottom-6 right-6 z-50 flex flex-col items-end">
+      <div className="fixed bottom-4 right-3 sm:bottom-6 sm:right-6 z-50 flex flex-col items-end">
       <AnimatePresence>
         {open && (
           <motion.div
@@ -139,7 +149,7 @@ export default function ChatWidget() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 20, scale: 0.95 }}
             transition={{ duration: 0.2 }}
-            className="mb-4 w-[92vw] max-w-sm h-[70vh] max-h-130 glass rounded-2xl flex flex-col overflow-hidden shadow-2xl shadow-primary/20"
+            className="mb-3 sm:mb-4 w-[calc(100vw-1.5rem)] sm:w-96 h-[72dvh] max-h-[520px] glass rounded-2xl flex flex-col overflow-hidden shadow-2xl shadow-primary/20"
           >
             <div className="hero-gradient px-5 py-4 flex items-center justify-between shrink-0">
               <div className="flex items-center gap-2.5 text-white">
@@ -196,6 +206,20 @@ export default function ChatWidget() {
                   </div>
                 </div>
               ))}
+              {messages.length === 1 && !loading && (
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  {quickPrompts.map((prompt) => (
+                    <button
+                      key={prompt}
+                      type="button"
+                      onClick={() => send(prompt)}
+                      className="text-left text-xs px-3 py-1.5 rounded-full bg-white/5 border border-white/15 text-light/85 hover:border-accent hover:text-accent transition-colors"
+                    >
+                      {prompt}
+                    </button>
+                  ))}
+                </div>
+              )}
               {/* Live (not-yet-final) words while the visitor is speaking. */}
               {voice.listening && (
                 <div className="flex items-end gap-2 justify-end">

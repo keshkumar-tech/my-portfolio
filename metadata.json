@@ -1,0 +1,5 @@
+{
+  "name": "Kesh Kumar — Full Stack Developer Portfolio",
+  "description": "Full stack developer portfolio with public showcase, interactive AI assistant, and complete admin CMS dashboard.",
+  "requestFramePermissions": ["microphone"]
+}

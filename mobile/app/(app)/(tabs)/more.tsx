@@ -1,18 +1,21 @@
-import React from "react";
+import React, { useEffect } from "react";
 import {
   Image,
+  Linking,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from "react-native";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "../../../src/context/AuthProvider";
 import { useTheme } from "../../../src/theme";
 import { mediaUrl } from "../../../src/config/env";
+import { linksApi, resumesApi } from "../../../src/api";
 import {
   Badge,
   Button,
@@ -20,22 +23,68 @@ import {
   ConfirmDialog,
   SectionTitle,
 } from "../../../src/components/ui";
+import { ResumeDownloadModal } from "../../../src/components/ResumeDownloadModal";
+import type { Resume, SocialLink } from "../../../src/types";
+
+function socialIconFor(
+  icon?: string,
+  platform?: string,
+): keyof typeof Ionicons.glyphMap {
+  const key = (icon || platform || "").toLowerCase();
+  if (key.includes("instagram")) return "logo-instagram";
+  if (key.includes("twitter") || key === "x" || key.includes("/ x"))
+    return "logo-twitter";
+  if (key.includes("linkedin")) return "logo-linkedin";
+  if (key.includes("github")) return "logo-github";
+  if (key.includes("youtube")) return "logo-youtube";
+  if (key.includes("facebook")) return "logo-facebook";
+  if (key.includes("whatsapp")) return "logo-whatsapp";
+  if (key.includes("website") || key.includes("portfolio"))
+    return "globe-outline";
+  return "link-outline";
+}
 
 /**
  * "More" tab.
- *
- * The website's navbar has 7 links; five of them are bottom tabs. The
- * remaining destinations (/about, /achievements, /contact) plus Settings and
- * the Admin entry point live here so **no route is missing**.
  */
 export default function MoreScreen() {
   const { colors, spacing, typography, radius } = useTheme();
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const isTablet = width >= 720;
   const router = useRouter();
+  const { tab } = useLocalSearchParams<{ tab?: string }>();
   const { user, profile, isAuthenticated, isViewer, isAdmin, logout } =
     useAuth();
   const [confirmLogout, setConfirmLogout] = React.useState(false);
   const [loggingOut, setLoggingOut] = React.useState(false);
+  const [showResumeModal, setShowResumeModal] = React.useState(false);
+  const [primaryResume, setPrimaryResume] = React.useState<Resume | null>(null);
+  const [links, setLinks] = React.useState<SocialLink[]>([]);
+
+  useEffect(() => {
+    resumesApi
+      .list()
+      .then((list) => {
+        const primary = list.find((r) => r.is_primary) || list[0] || null;
+        if (primary) setPrimaryResume(primary);
+      })
+      .catch(() => {});
+    linksApi
+      .list()
+      .then((list) => setLinks(list))
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (tab === "resume") setShowResumeModal(true);
+  }, [tab]);
+
+  const resumeUrl = mediaUrl(
+    primaryResume?.file || "/media/resumes/Kesh_Kumar_Full_Stack_Developer.pdf",
+  );
+  const resumeTitle =
+    primaryResume?.title || "Kesh Kumar — Full Stack Developer Resume";
 
   const avatarUrl = mediaUrl(profile?.avatar ?? null);
 
@@ -58,6 +107,9 @@ export default function MoreScreen() {
         paddingTop: insets.top + spacing.lg,
         paddingBottom: spacing.huge,
         gap: spacing.xl,
+        width: "100%",
+        maxWidth: isTablet ? 780 : undefined,
+        alignSelf: "center",
       }}
     >
       {/* Signed-in identity card (or the Sign-in CTA) */}
@@ -184,12 +236,52 @@ export default function MoreScreen() {
           onPress={() => router.push("/(app)/(tabs)/contact")}
         />
         <NavRow
+          icon="document-text-outline"
+          label="Download Resume"
+          subtitle="PDF · Kesh_Kumar_Full_Stack_Developer.pdf"
+          onPress={() => setShowResumeModal(true)}
+        />
+        <NavRow
           icon="settings-outline"
           label="App Settings"
           subtitle="Theme, account and about"
           onPress={() => router.push("/(app)/(tabs)/settings")}
         />
       </View>
+
+      {links.length > 0 ? (
+        <View style={{ gap: spacing.sm }}>
+          <SectionTitle title="Connect & Socials" />
+          <View style={styles.socialWrap}>
+            {links.map((link) => (
+              <Pressable
+                key={link.id}
+                onPress={() => Linking.openURL(link.url).catch(() => {})}
+                accessibilityRole="link"
+                accessibilityLabel={link.platform}
+                style={({ pressed }) => [
+                  styles.socialChip,
+                  {
+                    backgroundColor: colors.surface,
+                    borderColor: colors.border,
+                    borderRadius: radius.pill,
+                    opacity: pressed ? 0.8 : 1,
+                  },
+                ]}
+              >
+                <Ionicons
+                  name={socialIconFor(link.icon, link.platform)}
+                  size={16}
+                  color={colors.accent}
+                />
+                <Text style={[typography.bodySm, { color: colors.text }]}>
+                  {link.platform}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+      ) : null}
 
       {/* Admin shortcuts, only when logged in */}
       {isAuthenticated ? (
@@ -243,6 +335,13 @@ export default function MoreScreen() {
         loading={loggingOut}
         onConfirm={doLogout}
         onCancel={() => setConfirmLogout(false)}
+      />
+
+      <ResumeDownloadModal
+        visible={showResumeModal}
+        resumeUrl={resumeUrl}
+        resumeTitle={resumeTitle}
+        onClose={() => setShowResumeModal(false)}
       />
     </ScrollView>
   );
@@ -322,5 +421,14 @@ const styles = StyleSheet.create({
     height: 38,
     alignItems: "center",
     justifyContent: "center",
+  },
+  socialWrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  socialChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 13,
+    paddingVertical: 8,
+    borderWidth: StyleSheet.hairlineWidth,
   },
 });

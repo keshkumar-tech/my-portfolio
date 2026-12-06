@@ -4,6 +4,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -24,8 +25,9 @@ import {
 import type { Skill, SkillCategory } from "../../../src/types";
 
 const SKILLS_DEFAULTS = {
-  heading: "Skills & Technologies",
-  subheading: "The tools and technologies I work with every day.",
+  heading: "Technical Skills",
+  subheading:
+    "Languages, frameworks, automation, testing and deployment tools I work with.",
 };
 
 /** The exact category labels from the Django `Skill.CATEGORY_CHOICES`. */
@@ -42,8 +44,10 @@ type TabValue = "all" | SkillCategory;
 
 /** Skills page — mobile equivalent of `/skills`. */
 export default function SkillsScreen() {
-  const { colors, spacing, typography, radius } = useTheme();
+  const { colors, spacing } = useTheme();
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const isTablet = width >= 720;
   const content = useSiteContent("skills", SKILLS_DEFAULTS);
   const [tab, setTab] = useState<TabValue>("all");
 
@@ -107,6 +111,9 @@ export default function SkillsScreen() {
           paddingTop: insets.top + spacing.lg,
           paddingBottom: spacing.huge,
           gap: spacing.lg,
+          width: "100%",
+          maxWidth: isTablet ? 960 : undefined,
+          alignSelf: "center",
         }}
         refreshControl={
           <RefreshControl
@@ -123,7 +130,12 @@ export default function SkillsScreen() {
 
         <PillTabs tabs={tabs} value={tab} onChange={setTab} />
 
-        <View style={{ paddingHorizontal: spacing.lg, gap: spacing.md }}>
+        <View
+          style={[
+            { paddingHorizontal: spacing.lg, gap: spacing.md },
+            isTablet && { flexDirection: "row", flexWrap: "wrap" },
+          ]}
+        >
           {visible.length === 0 ? (
             <EmptyState
               icon="sparkles-outline"
@@ -132,7 +144,9 @@ export default function SkillsScreen() {
             />
           ) : (
             visible.map((s, i) => (
-              <SkillCard key={s.id} skill={s} accentIndex={i} />
+              <View key={s.id} style={isTablet ? { width: "48.8%" } : undefined}>
+                <SkillCard skill={s} accentIndex={i} />
+              </View>
             ))
           )}
         </View>

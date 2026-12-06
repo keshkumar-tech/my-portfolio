@@ -5,8 +5,10 @@ import {
   Linking,
   Pressable,
   RefreshControl,
+  ScrollView,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
@@ -24,7 +26,7 @@ import {
   EmptyState,
   ErrorState,
   FilterSheet,
-  ListSkeleton,
+  ProjectListSkeleton,
   SearchBar,
   SectionTitle,
   statusLabel,
@@ -53,6 +55,8 @@ const typeLabel = (t: ProjectType) => (t === "app" ? "App" : "Web");
 export default function ProjectsScreen() {
   const { colors, spacing, typography, radius } = useTheme();
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const isTablet = width >= 720;
   const content = useSiteContent("projects", PROJECTS_DEFAULTS);
 
   const [query, setQuery] = useState("");
@@ -120,6 +124,7 @@ export default function ProjectsScreen() {
         onPress={() => setSelected(item)}
         accessibilityRole="button"
         accessibilityLabel={`Open ${item.title}`}
+        style={isTablet ? { flex: 1 } : undefined}
       >
         <Card variant="vivid" accentIndex={index} padded={false}>
           {mediaUrl(item.thumbnail) ? (
@@ -177,20 +182,22 @@ export default function ProjectsScreen() {
         </Card>
       </Pressable>
     ),
-    [colors.surface, colors.text, colors.muted, colors.accent, spacing],
+    [colors.surface, colors.text, colors.muted, colors.accent, spacing, isTablet, typography.h4, typography.bodySm],
   );
 
   if (loading && !loaded) {
     return (
-      <View
-        style={[
-          styles.flex,
-          { backgroundColor: colors.background, padding: spacing.lg },
-        ]}
+      <ScrollView
+        style={[styles.flex, { backgroundColor: colors.background }]}
+        contentContainerStyle={{
+          padding: spacing.lg,
+          paddingTop: insets.top + spacing.lg,
+          paddingBottom: spacing.huge,
+        }}
+        scrollEnabled={false}
       >
-        <View style={{ height: insets.top + spacing.lg }} />
-        <ListSkeleton count={3} height={170} />
-      </View>
+        <ProjectListSkeleton variant="public" count={3} />
+      </ScrollView>
     );
   }
 
@@ -214,6 +221,9 @@ export default function ProjectsScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
       <FlatList
+        key={isTablet ? "proj-grid-2" : "proj-grid-1"}
+        numColumns={isTablet ? 2 : 1}
+        columnWrapperStyle={isTablet ? { gap: spacing.md } : undefined}
         data={visible}
         keyExtractor={(item) => String(item.id)}
         renderItem={renderItem}
@@ -222,6 +232,9 @@ export default function ProjectsScreen() {
           paddingTop: insets.top + spacing.lg,
           paddingBottom: spacing.huge,
           gap: spacing.md,
+          width: "100%",
+          maxWidth: isTablet ? 960 : undefined,
+          alignSelf: "center",
         }}
         ItemSeparatorComponent={() => <View style={{ height: spacing.md }} />}
         ListHeaderComponent={
@@ -461,8 +474,8 @@ function LinkRow({
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  thumb: { width: "100%", height: 168 },
-  detailThumb: { width: "100%", height: 200 },
+  thumb: { width: "100%", aspectRatio: 16 / 10 },
+  detailThumb: { width: "100%", aspectRatio: 16 / 10 },
   techWrap: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
   rowBetween: {
     flexDirection: "row",

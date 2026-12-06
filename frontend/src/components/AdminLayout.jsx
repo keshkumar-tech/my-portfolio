@@ -33,7 +33,9 @@ const items = [
 ];
 
 export default function AdminLayout() {
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 768 : true
+  );
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const { logout, isViewer, isAdmin } = useAuth();
 
@@ -46,49 +48,85 @@ export default function AdminLayout() {
     logout();
   };
 
+  const closeOnMobile = () => {
+    if (typeof window !== 'undefined' && window.innerWidth < 768) {
+      setOpen(false);
+    }
+  };
+
   return (
-    <div className="h-screen overflow-hidden flex bg-dark">
-      <aside className={`${open ? 'w-72' : 'w-20'} transition-all duration-300 glass border-r border-white/10 flex flex-col shrink-0 h-screen`}>
+    <div className="h-[100dvh] overflow-hidden flex bg-dark relative">
+      {open && (
+        <div
+          onClick={() => setOpen(false)}
+          className="fixed inset-0 bg-black/60 backdrop-blur-xs z-30 md:hidden"
+        />
+      )}
+
+      <aside
+        className={`fixed md:static inset-y-0 left-0 z-40 w-72 ${
+          open ? 'translate-x-0 md:w-72' : '-translate-x-full md:translate-x-0 md:w-20'
+        } transition-all duration-300 glass border-r border-white/10 flex flex-col shrink-0 h-[100dvh]`}
+      >
         <div className="flex items-center justify-between p-4 border-b border-white/10">
-          {open && <span className="font-heading font-bold gradient-text-animated">Admin Panel</span>}
-          <button onClick={() => setOpen(!open)} aria-label="Toggle sidebar" className="text-light/70 hover:text-accent">
+          <span className={`font-heading font-bold gradient-text-animated ${open ? 'block' : 'md:hidden'}`}>
+            Admin Panel
+          </span>
+          <button
+            onClick={() => setOpen(!open)}
+            aria-label="Toggle sidebar"
+            className="text-light/70 hover:text-accent p-1"
+          >
             {open ? <X size={18} /> : <Menu size={18} />}
           </button>
         </div>
         <nav className="flex-1 overflow-y-auto py-4 px-2 space-y-1">
           {items.map((it, idx) => (
-            <NavLink key={it.to} to={it.to} end={it.end}
+            <NavLink key={it.to} to={it.to} end={it.end} onClick={closeOnMobile}
               className={({ isActive }) =>
                 `nav-glow ${['accent-a','accent-b','accent-c','accent-d','accent-e','accent-f'][idx % 6]} flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-colors ${
                   isActive ? 'bg-gradient-to-r from-primary to-secondary text-white font-semibold' : 'text-light/70 hover:bg-white/5 hover:text-white'
                 }`
               }>
               <it.icon size={18} className="shrink-0" />
-              {open && <span className="truncate">{it.label}</span>}
+              <span className={`truncate ${open ? 'inline' : 'md:hidden'}`}>{it.label}</span>
             </NavLink>
           ))}
 
           {isAdmin && (
-            <NavLink to="/admin/access"
+            <NavLink to="/admin/access" onClick={closeOnMobile}
               className={({ isActive }) =>
                 `flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-colors ${
                   isActive ? 'bg-gradient-to-r from-primary to-secondary text-white font-semibold' : 'text-light/70 hover:bg-white/5 hover:text-white'
                 }`
               }>
               <Users size={18} className="shrink-0" />
-              {open && <span className="truncate">Manage Access</span>}
+              <span className={`truncate ${open ? 'inline' : 'md:hidden'}`}>Manage Access</span>
             </NavLink>
           )}
 
           <button onClick={() => setShowLogoutConfirm(true)}
             className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-red-400 hover:bg-red-500/10 transition-colors mt-4">
-            <LogOut size={18} />
-            {open && <span>Logout</span>}
+            <LogOut size={18} className="shrink-0" />
+            <span className={open ? 'inline' : 'md:hidden'}>Logout</span>
           </button>
         </nav>
       </aside>
 
-      <main className="flex-1 overflow-y-auto p-6 md:p-10 flex-col">
+      <main className="flex-1 min-w-0 overflow-y-auto p-4 sm:p-6 md:p-10 flex flex-col">
+        <div className="md:hidden flex items-center justify-between gap-3 pb-4 mb-4 border-b border-white/10">
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            aria-label="Open menu"
+            className="inline-flex items-center gap-2 px-3 py-2 rounded-lg glass border border-white/10 text-sm text-light hover:text-accent"
+          >
+            <Menu size={18} />
+            <span>Menu</span>
+          </button>
+          <span className="font-heading font-bold text-sm gradient-text-animated">Admin Panel</span>
+        </div>
+
         <AdminBackButton />
         {isViewer && (
           <div className="flex items-center gap-2 bg-accent/10 border border-accent/30 text-accent text-sm rounded-xl px-4 py-3 mb-6 shrink-0">
@@ -96,7 +134,7 @@ export default function AdminLayout() {
             <span>You're in <strong>view-only mode</strong> — you can browse everything, but adding, editing, deleting, and uploading are disabled.</span>
           </div>
         )}
-        <div className="flex-1 min-h-0 flex-col">
+        <div className="flex-1 min-h-0 flex flex-col">
           <Outlet />
         </div>
       </main>

@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo, useState } from "react";
-import { FlatList, RefreshControl, StyleSheet, Text, View } from "react-native";
+import { FlatList, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useTheme } from "../theme";
 import { useAsync, AsyncState } from "../hooks/useAsync";
 import { useDebouncedValue } from "../hooks/useCommon";
@@ -33,6 +33,8 @@ export interface CrudListProps<T> {
   stateRef?: (state: AsyncState<T[]>) => void;
   loadingCount?: number;
   skeletonHeight?: number;
+  /** Optional custom skeleton placeholder to match a specific list's card layout. */
+  loadingSkeleton?: React.ReactNode;
 }
 
 /**
@@ -60,6 +62,7 @@ export function CrudList<T>({
   stateRef,
   loadingCount = 4,
   skeletonHeight = 110,
+  loadingSkeleton,
 }: CrudListProps<T>) {
   const { colors, spacing } = useTheme();
   const [query, setQuery] = useState("");
@@ -96,14 +99,18 @@ export function CrudList<T>({
 
   if (loading && !loaded) {
     return (
-      <View
-        style={[
-          styles.flex,
-          { backgroundColor: colors.background, padding: spacing.lg },
-        ]}
+      <ScrollView
+        style={{ flex: 1, backgroundColor: colors.background }}
+        contentContainerStyle={{
+          padding: spacing.lg,
+          paddingBottom: spacing.huge,
+        }}
+        scrollEnabled={false}
       >
-        <ListSkeleton count={loadingCount} height={skeletonHeight} />
-      </View>
+        {loadingSkeleton ?? (
+          <ListSkeleton count={loadingCount} height={skeletonHeight} />
+        )}
+      </ScrollView>
     );
   }
 

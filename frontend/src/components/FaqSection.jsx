@@ -43,11 +43,11 @@ export default function FaqSection({
   if (!faqs.length) return null;
 
   return (
-    <section className="max-w-4xl mx-auto px-6 py-16">
+    <section className="max-w-4xl mx-auto px-4 sm:px-6 py-7 sm:py-10">
       <Reveal>
-        <h2 className="text-3xl font-bold mb-2">{heading}</h2>
+        <h2 className="text-2xl sm:text-3xl font-bold mb-2">{heading}</h2>
         <span className="headline-bar mb-3" />
-        {subheading && <p className="text-muted mb-8">{subheading}</p>}
+        {subheading && <p className="text-muted mb-6">{subheading}</p>}
       </Reveal>
 
       <div className="space-y-4">
@@ -71,7 +71,7 @@ export default function FaqSection({
                   aria-expanded={open}
                   aria-controls={`faq-answer-${f.id}`}
                   onClick={() => setOpenId(open ? null : f.id)}
-                  className="w-full flex items-start gap-4 text-left px-6 py-5"
+                  className="w-full flex items-start gap-3 sm:gap-4 text-left px-4 sm:px-6 py-4 sm:py-5"
                 >
                   <span className="font-mono text-xs text-accent pt-1 shrink-0">
                     {String(i + 1).padStart(2, "0")}
@@ -93,7 +93,7 @@ export default function FaqSection({
                 {open && (
                   <div
                     id={`faq-answer-${f.id}`}
-                    className="faq-answer px-6 pb-6 pl-[3.75rem] text-muted leading-relaxed whitespace-pre-line"
+                    className="faq-answer px-4 sm:px-6 pb-5 sm:pb-6 pl-10 sm:pl-[3.75rem] text-muted leading-relaxed whitespace-pre-line"
                   >
                     {f.answer}
                   </div>

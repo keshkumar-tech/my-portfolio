@@ -1,22 +1,18 @@
 import React, { useState } from "react";
 import {
-  ActivityIndicator,
-  Linking,
   Pressable,
   StyleSheet,
   Text,
   View,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import * as FileSystem from "expo-file-system";
-import * as Sharing from "expo-sharing";
 import { resumesApi } from "../../../src/api";
 import { mediaUrl } from "../../../src/config/env";
 import { useCrudActions } from "../../../src/hooks/useCrudActions";
 import { useAuth } from "../../../src/context/AuthProvider";
-import { useToast } from "../../../src/context/ToastProvider";
 import { useTheme } from "../../../src/theme";
 import { CrudList } from "../../../src/components/CrudList";
+import { ResumeDownloadModal } from "../../../src/components/ResumeDownloadModal";
 import {
   ActionMenu,
   Badge,
@@ -45,7 +41,6 @@ import type { Resume } from "../../../src/types";
 export default function AdminResume() {
   const { colors, spacing, typography, radius } = useTheme();
   const { isViewer } = useAuth();
-  const toast = useToast();
 
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Resume | null>(null);
@@ -53,8 +48,8 @@ export default function AdminResume() {
   const [file, setFile] = useState<PickedFile | null>(null);
   const [errors, setErrors] = useState<Record<string, string | null>>({});
   const [pendingDelete, setPendingDelete] = useState<Resume | null>(null);
+  const [pendingDownload, setPendingDownload] = useState<Resume | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
-  const [downloading, setDownloading] = useState<number | null>(null);
 
   const { busy, run } = useCrudActions({
     afterSuccess: () => setReloadKey((k) => k + 1),
@@ -104,47 +99,6 @@ export default function AdminResume() {
       "Resume deleted.",
     );
     if (result !== null) setPendingDelete(null);
-  };
-
-  /** Downloads the file then opens the system viewer / share sheet. */
-  const openFile = async (item: Resume) => {
-    const url = mediaUrl(item.file);
-    if (!url) {
-      toast.error("This resume has no file attached.");
-      return;
-    }
-
-    setDownloading(item.id);
-    try {
-      const target = `${FileSystem.cacheDirectory}${item.file.split("/").pop() ?? "resume"}`;
-
-      // Re-use an already-downloaded copy when the API returns a local uri.
-      const downloaded = url.startsWith("file://")
-        ? { uri: url, status: 200 }
-        : await FileSystem.downloadAsync(url, target);
-
-      if (downloaded.status !== 200) {
-        throw new Error(`Download failed (${downloaded.status}).`);
-      }
-
-      if (await Sharing.isAvailableAsync()) {
-        await Sharing.shareAsync(downloaded.uri, {
-          mimeType: "application/pdf",
-          dialogTitle: item.title,
-        });
-      } else {
-        // No share sheet (rare) — fall back to the system browser.
-        await Linking.openURL(url);
-      }
-    } catch (e) {
-      toast.error(
-        e instanceof Error && e.message.includes("Download failed")
-          ? "Could not download the file. Please try again."
-          : "Could not open the file.",
-      );
-    } finally {
-      setDownloading(null);
-    }
   };
 
   return (
@@ -203,29 +157,20 @@ export default function AdminResume() {
 
             <View style={styles.actions}>
               <Pressable
-                onPress={() => openFile(item)}
-                disabled={downloading === item.id}
+                onPress={() => setPendingDownload(item)}
                 style={[
                   styles.actionBtn,
                   { borderColor: colors.border, borderRadius: radius.md },
                 ]}
               >
-                {downloading === item.id ? (
-                  <ActivityIndicator size="small" color={colors.accent} />
-                ) : (
-                  <>
-                    <Ionicons
-                      name="download-outline"
-                      size={15}
-                      color={colors.accent}
-                    />
-                    <Text
-                      style={[typography.caption, { color: colors.accent }]}
-                    >
-                      Open
-                    </Text>
-                  </>
-                )}
+                <Ionicons
+                  name="download-outline"
+                  size={15}
+                  color={colors.accent}
+                />
+                <Text style={[typography.caption, { color: colors.accent }]}>
+                  Download
+                </Text>
               </Pressable>
 
               <Pressable
@@ -330,6 +275,13 @@ export default function AdminResume() {
         loading={busy}
         onConfirm={confirmDelete}
         onCancel={() => setPendingDelete(null)}
+      />
+
+      <ResumeDownloadModal
+        visible={!!pendingDownload}
+        resumeUrl={mediaUrl(pendingDownload?.file ?? null)}
+        resumeTitle={pendingDownload?.title}
+        onClose={() => setPendingDownload(null)}
       />
     </View>
   );

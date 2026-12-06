@@ -34,7 +34,7 @@ export default function Achievements() {
       : `${API_BASE.replace("/api", "")}${c.image}`;
 
   return (
-    <div className="max-w-7xl mx-auto px-6 pt-32 pb-20">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-24 md:pt-28 pb-10 sm:pb-12">
       <Reveal>
         <h1 className="text-3xl md:text-4xl font-bold mb-2">
           {content.heading}
@@ -52,7 +52,7 @@ export default function Achievements() {
         )}
       </Reveal>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
         {certs.length === 0 && (
           <p className="text-muted font-mono text-sm">
             No certificates yet — add from Admin Dashboard.
@@ -65,20 +65,23 @@ export default function Achievements() {
               onClick={() => setZoomed(c)}
               className={`block w-full text-left bg-white/5 backdrop-blur-xl border border-white/10 rounded-2xl overflow-hidden card-vivid ${ACCENTS[i % ACCENTS.length]} ${highlightId === `cert-${c.id}` ? "ring-2 ring-accent shadow-xl shadow-accent/30" : ""}`}
             >
-              <div className="h-40 bg-white/5 flex items-center justify-center text-muted font-mono text-xs overflow-hidden">
+              <div className="aspect-[16/10] w-full bg-white/5 flex items-center justify-center text-muted font-mono text-xs overflow-hidden border-b border-white/10">
                 {c.image ? (
                   <img
                     src={imgUrl(c)}
                     alt={c.title}
-                    className="w-full h-full object-cover transition-transform duration-500 hover:scale-110"
+                    className="w-full h-full object-cover transition-transform duration-500 hover:scale-105"
                   />
                 ) : (
                   "Certificate"
                 )}
               </div>
-              <div className="p-4">
+              <div className="p-4 sm:p-5">
                 <p className="font-bold">{c.title}</p>
-                <p className="text-muted text-sm">{c.date}</p>
+                {c.description && (
+                  <p className="text-accent text-xs font-medium mt-1">{c.description}</p>
+                )}
+                <p className="text-muted text-sm mt-1">{c.date}</p>
               </div>
             </button>
           </Reveal>
@@ -87,7 +90,7 @@ export default function Achievements() {
 
       {certs.length > 0 && (
         <Reveal>
-          <div className="card-vivid accent-c relative overflow-hidden rounded-2xl p-8 mt-14 bg-white/5 backdrop-blur-xl border">
+          <div className="card-vivid accent-c relative overflow-hidden rounded-2xl p-6 sm:p-8 mt-10 bg-white/5 backdrop-blur-xl border">
             <span className="faq-rail bar-vivid accent-d absolute left-0 top-0 bottom-0 w-1" />
             <h2 className="text-xl font-bold mb-2 relative z-10">{content.closing_heading}</h2>
             <p className="text-muted leading-relaxed relative z-10">{content.closing_text}</p>
@@ -97,11 +100,11 @@ export default function Achievements() {
 
       {zoomed && (
         <div
-          className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-6"
+          className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 sm:p-6"
           onClick={() => setZoomed(null)}
         >
           <div
-            className="glass rounded-2xl max-w-2xl w-full p-6 relative"
+            className="glass rounded-2xl max-w-2xl w-full p-5 sm:p-6 relative max-h-[90vh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
             <button

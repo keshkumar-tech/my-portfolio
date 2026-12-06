@@ -15,6 +15,7 @@ import {
   Card,
   ConfirmDialog,
   DatePicker,
+  ExperienceListSkeleton,
   Input,
   SwitchField,
   TextArea,
@@ -134,6 +135,7 @@ export default function AdminExperience() {
         searchPlaceholder="Search company or role…"
         emptyTitle="No experience yet"
         emptyMessage="Add your first role to build the timeline."
+        loadingSkeleton={<ExperienceListSkeleton variant="admin" count={3} />}
         notice={
           isViewer ? (
             <Banner

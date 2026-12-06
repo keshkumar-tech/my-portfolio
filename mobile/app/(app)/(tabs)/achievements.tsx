@@ -7,6 +7,7 @@ import {
   RefreshControl,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
@@ -41,6 +42,8 @@ const ACHIEVEMENTS_DEFAULTS = {
 export default function AchievementsScreen() {
   const { colors, spacing, typography } = useTheme();
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const isTablet = width >= 720;
   const content = useSiteContent("achievements", ACHIEVEMENTS_DEFAULTS);
 
   const [query, setQuery] = useState("");
@@ -97,12 +100,18 @@ export default function AchievementsScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
       <FlatList
+        key={isTablet ? "certs-grid-2" : "certs-grid-1"}
+        numColumns={isTablet ? 2 : 1}
+        columnWrapperStyle={isTablet ? { gap: spacing.md } : undefined}
         data={items}
         keyExtractor={(item) => String(item.id)}
         contentContainerStyle={{
           padding: spacing.lg,
           paddingTop: insets.top + spacing.lg,
           paddingBottom: spacing.huge,
+          width: "100%",
+          maxWidth: isTablet ? 960 : undefined,
+          alignSelf: "center",
         }}
         ItemSeparatorComponent={() => <View style={{ height: spacing.md }} />}
         ListHeaderComponent={
@@ -121,53 +130,55 @@ export default function AchievementsScreen() {
         renderItem={({ item, index }) => {
           const uri = mediaUrl(item.image);
           return (
-            <Card variant="vivid" accentIndex={index} padded={false}>
-              {uri ? (
-                <Pressable onPress={() => setPreview(item)}>
-                  <Image
-                    source={{ uri }}
-                    style={[styles.image, { backgroundColor: colors.surface }]}
-                    resizeMode="cover"
-                  />
-                  <View style={styles.zoomHint}>
-                    <Ionicons
-                      name="expand-outline"
-                      size={14}
-                      color={colors.white}
+            <View style={isTablet ? { flex: 1 } : undefined}>
+              <Card variant="vivid" accentIndex={index} padded={false}>
+                {uri ? (
+                  <Pressable onPress={() => setPreview(item)}>
+                    <Image
+                      source={{ uri }}
+                      style={[styles.image, { backgroundColor: colors.surface }]}
+                      resizeMode="cover"
                     />
-                    <Text style={[typography.monoXs, { color: colors.white }]}>
-                      Tap to enlarge
+                    <View style={styles.zoomHint}>
+                      <Ionicons
+                        name="expand-outline"
+                        size={14}
+                        color={colors.white}
+                      />
+                      <Text style={[typography.monoXs, { color: colors.white }]}>
+                        Tap to enlarge
+                      </Text>
+                    </View>
+                  </Pressable>
+                ) : null}
+
+                <View style={{ padding: spacing.lg, gap: spacing.xs }}>
+                  <Text style={[typography.h4, { color: colors.text }]}>
+                    {item.title}
+                  </Text>
+                  <View style={styles.dateRow}>
+                    <Ionicons
+                      name="calendar-outline"
+                      size={14}
+                      color={colors.accent}
+                    />
+                    <Text style={[typography.monoXs, { color: colors.accent }]}>
+                      {item.date}
                     </Text>
                   </View>
-                </Pressable>
-              ) : null}
-
-              <View style={{ padding: spacing.lg, gap: spacing.xs }}>
-                <Text style={[typography.h4, { color: colors.text }]}>
-                  {item.title}
-                </Text>
-                <View style={styles.dateRow}>
-                  <Ionicons
-                    name="calendar-outline"
-                    size={14}
-                    color={colors.accent}
-                  />
-                  <Text style={[typography.monoXs, { color: colors.accent }]}>
-                    {item.date}
-                  </Text>
+                  {item.description ? (
+                    <Text
+                      style={[
+                        typography.bodySm,
+                        { color: colors.muted, lineHeight: 21 },
+                      ]}
+                    >
+                      {item.description}
+                    </Text>
+                  ) : null}
                 </View>
-                {item.description ? (
-                  <Text
-                    style={[
-                      typography.bodySm,
-                      { color: colors.muted, lineHeight: 21 },
-                    ]}
-                  >
-                    {item.description}
-                  </Text>
-                ) : null}
-              </View>
-            </Card>
+              </Card>
+            </View>
           );
         }}
         ListEmptyComponent={
@@ -227,7 +238,7 @@ export default function AchievementsScreen() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  image: { width: "100%", height: 190 },
+  image: { width: "100%", aspectRatio: 16 / 10 },
   zoomHint: {
     position: "absolute",
     bottom: 10,

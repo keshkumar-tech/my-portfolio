@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import api from "../../api/axios";
+import api, { API_BASE } from "../../api/axios";
 import Pagination from "../../components/Pagination";
 import {
   Pencil,
@@ -17,6 +17,7 @@ import {
 import { useAuth } from "../../context/AuthContext";
 
 const PAGE_SIZE = 6;
+const resolveMedia = (u) => (!u ? null : u.startsWith("http") ? u : `${API_BASE.replace("/api", "")}${u}`);
 const statusOptions = [
   { value: "active", label: "Active" },
   { value: "in_progress", label: "In Progress" },
@@ -169,8 +170,21 @@ export default function ProjectsList({ statusFilter, typeFilter, title }) {
             </div>
 
       <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-5">
-        {pageItems.map((p) => (
-          <div key={p.id} className="panel-vivid accent-a glass rounded-2xl p-5">
+        {pageItems.map((p) => {
+          const thumbSrc = resolveMedia(p.thumbnail);
+          return (
+          <div key={p.id} className="panel-vivid accent-a glass rounded-2xl overflow-hidden flex flex-col">
+            {thumbSrc && (
+              <div className="aspect-[16/10] w-full overflow-hidden border-b border-white/10 bg-slate-950/60">
+                <img
+                  src={thumbSrc}
+                  alt={`${p.title} preview`}
+                  loading="lazy"
+                  className="w-full h-full object-cover object-top"
+                />
+              </div>
+            )}
+            <div className="p-5 flex-1 flex flex-col">
             <div className="flex items-start justify-between">
               <div>
                 <h3 className="font-bold text-lg">{p.title}</h3>
@@ -281,8 +295,10 @@ export default function ProjectsList({ statusFilter, typeFilter, title }) {
                 </>
               )}
             </div>
+            </div>
           </div>
-        ))}
+          );
+        })}
         {pageItems.length === 0 && (
           <p className="text-muted font-mono text-sm col-span-full">
             No projects here yet.

@@ -11,6 +11,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
@@ -49,7 +50,14 @@ interface Message {
 }
 
 const GREETING =
-  "Hi! 👋 Ask me anything about my skills, experience, or projects — I'll do my best to answer.";
+  "Hi! 👋 Ask me anything about Kesh Kumar — skills, experience, projects, education, certificates, resume, or social links. If something isn't in the portfolio, I'll share his direct contact details.";
+
+const QUICK_PROMPTS = [
+  "Carsauda & live projects",
+  "Instagram & Twitter links",
+  "Tech stack & automation",
+  "How to download resume?",
+];
 
 /** Renders only the two inline styles the assistant emits: **bold** and `code`. */
 function MessageText({ text, color }: { text: string; color: string }) {
@@ -109,6 +117,8 @@ function MessageText({ text, color }: { text: string; color: string }) {
 export function ChatWidget() {
   const { colors, spacing, typography, radius } = useTheme();
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const isWide = width >= 600;
   // Only used to clear the tab bar, which is a different height inside the
   // admin drawer — see `bottomTabBarHeight`.
   const { isAuthenticated } = useAuth();
@@ -323,6 +333,10 @@ export function ChatWidget() {
               {
                 marginTop: insets.top + spacing.lg,
                 marginBottom: insets.bottom + spacing.lg,
+                marginHorizontal: isWide ? spacing.lg : spacing.sm,
+                maxWidth: isWide ? 440 : undefined,
+                width: isWide ? "100%" : undefined,
+                alignSelf: isWide ? "flex-end" : "stretch",
                 backgroundColor: colors.card,
                 borderColor: colors.border,
                 borderRadius: radius.xl,
@@ -492,6 +506,30 @@ export function ChatWidget() {
                   </View>
                 );
               })}
+
+              {messages.length === 1 && !loading ? (
+                <View style={styles.quickPromptsWrap}>
+                  {QUICK_PROMPTS.map((q) => (
+                    <Pressable
+                      key={q}
+                      onPress={() => send(q)}
+                      style={({ pressed }) => [
+                        styles.quickPromptChip,
+                        {
+                          backgroundColor: colors.surface,
+                          borderColor: colors.borderStrong,
+                          borderRadius: radius.pill,
+                          opacity: pressed ? 0.75 : 1,
+                        },
+                      ]}
+                    >
+                      <Text style={[typography.monoXs, { color: colors.accent }]}>
+                        {q}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+              ) : null}
 
               {/* Live (not-yet-final) words while the visitor is speaking. */}
               {voice.listening ? (
@@ -822,6 +860,17 @@ const styles = StyleSheet.create({
     height: 42,
     alignItems: "center",
     justifyContent: "center",
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  quickPromptsWrap: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+    paddingLeft: 36,
+  },
+  quickPromptChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
     borderWidth: StyleSheet.hairlineWidth,
   },
 });
